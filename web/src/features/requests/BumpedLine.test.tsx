@@ -10,7 +10,7 @@ import { aliceDraft, bobWaiting, gpuLine } from './fixtures';
 // A line Bumped by a Priority line (SRS Exclusive.Bump.Effect; test case exc-bump-effect): its Request is
 // Waiting, the line waits first on its waitlist, the other line stays allocated, and the history lists the Bump.
 
-const bumpNote = 'Bumped by Priority line 201 of Request 50; full Refund of 30.00 credits.';
+const bumpNote = 'Bumped by Priority line 1 of Request 50; full Refund of 30.00 credits.';
 
 const bumped: RequestDetail = {
   ...bobWaiting,
@@ -18,7 +18,7 @@ const bumped: RequestDetail = {
     {
       ...bobWaiting.lines[0],
       reason: 'BUMPED',
-      reasonMessage: 'Bumped by a Priority line (Priority line 201 of Request 50); position 1 on the waitlist.',
+      reasonMessage: 'Bumped by a Priority line (Priority line 1 of Request 50); position 1 on the waitlist.',
       waitlistPosition: 1,
     },
     {
@@ -47,7 +47,7 @@ const bumped: RequestDetail = {
       toState: 'WAITING',
       actor: 1,
       actorName: 'Alice Chen',
-      note: 'BUMPED: Bumped by a Priority line (Priority line 201 of Request 50); position 1 on the waitlist.',
+      note: 'BUMPED: Bumped by a Priority line (Priority line 1 of Request 50); position 1 on the waitlist.',
     },
   ],
 };
