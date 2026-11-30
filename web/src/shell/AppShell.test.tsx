@@ -70,6 +70,8 @@ describe('AppShell', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(server.callsTo('POST /api/logout')[0].headers.get('X-XSRF-TOKEN')).toBe('csrf-token-1');
-    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+    // The sign-in page's list of demo accounts belongs to no Member.
+    const left = queryClient.getQueryCache().getAll().filter((query) => query.queryKey[0] !== 'demo');
+    expect(left).toEqual([]);
   });
 });

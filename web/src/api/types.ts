@@ -927,3 +927,19 @@ export interface RequestLine {
   /** The demand surcharge multiplier in a Draft line's current Quote, such as 1.5; null when none applies or once locked. */
   surcharge?: number | null;
 }
+
+// ---------------------------------------------------------------- Quick sign-in (server profile demo only)
+
+/** One demo Member; `roles` are those besides MEMBER. */
+export interface DemoAccount {
+  username: string;
+  name: string;
+  team: TeamRef;
+  roles: Role[];
+}
+
+/** GET /api/demo/accounts: answers only under the server's demo profile, 401 or 404 otherwise. */
+export interface DemoAccounts {
+  password: string;
+  accounts: DemoAccount[];
+}

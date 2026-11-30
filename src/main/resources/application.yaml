@@ -39,3 +39,12 @@ openbench:
     # The scheduled jobs (DueWorkJob, PeriodRolloverJob) and the rollover catch-up at start-up.
     # The tests turn them off and call each job's run() directly.
     enabled: true
+  # Slows down password guessing on POST /api/login (SignInThrottle). After this many failed sign-ins
+  # within the window, a username or a remote address waits the first backoff before its next attempt,
+  # doubled for each further failure up to the longest backoff: 429 SIGN_IN_THROTTLED with Retry-After.
+  sign-in-throttle:
+    username-failures: 5
+    address-failures: 5
+    window: 15m
+    first-backoff: 30s
+    longest-backoff: 15m

@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 /**
  * Answers POST /api/login with JSON instead of a redirect, and logs every attempt with username,
  * remote address, and outcome (never the password). A failure says nothing about whether the
- * username exists or the Member is deactivated.
+ * username exists or the Member is deactivated. Each outcome is reported to {@link SignInThrottle}.
  */
 @Component
 class LoginHandler implements AuthenticationSuccessHandler, AuthenticationFailureHandler {
@@ -32,17 +32,20 @@ class LoginHandler implements AuthenticationSuccessHandler, AuthenticationFailur
     private final MemberService members;
     private final SecurityProblems problems;
     private final ObjectMapper json;
+    private final SignInThrottle throttle;
 
-    LoginHandler(MemberService members, SecurityProblems problems, ObjectMapper json) {
+    LoginHandler(MemberService members, SecurityProblems problems, ObjectMapper json, SignInThrottle throttle) {
         this.members = members;
         this.problems = problems;
         this.json = json;
+        this.throttle = throttle;
     }
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
             Authentication authentication) throws IOException {
         logAttempt(request, authentication.getName(), "SUCCESS");
+        throttle.succeeded(authentication.getName());
         SignedInMember member = (SignedInMember) authentication.getPrincipal();
         response.setStatus(HttpStatus.OK.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -53,6 +56,7 @@ class LoginHandler implements AuthenticationSuccessHandler, AuthenticationFailur
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException e) throws IOException {
         logAttempt(request, request.getParameter("username"), outcome(e));
+        throttle.failed(request.getParameter("username"), request.getRemoteAddr());
         problems.write(request, response, Problems.of(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS",
                 "The username or password is wrong."));
     }
@@ -64,7 +68,8 @@ class LoginHandler implements AuthenticationSuccessHandler, AuthenticationFailur
         return e instanceof DisabledException ? "DISABLED" : e.getClass().getSimpleName();
     }
 
-    private static void logAttempt(HttpServletRequest request, String username, String outcome) {
+    /** Also logs the attempts {@link SignInThrottleFilter} refuses, with the outcome {@code THROTTLED}. */
+    static void logAttempt(HttpServletRequest request, String username, String outcome) {
         log.info("Sign-in attempt: username={} remoteAddress={} outcome={}",
                 printable(username), request.getRemoteAddr(), outcome);
     }
