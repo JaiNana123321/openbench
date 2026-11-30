@@ -120,6 +120,15 @@ This runs the unit tests, the integration tests on PostgreSQL 16 with the produc
 
 `mvn verify` also gates server coverage with JaCoCo (report in `target/site/jacoco/`) and writes the functional test case run report to `target/test-cases/report.md`; `npm --prefix web run coverage` runs the client tests with coverage. See [TESTING.md](TESTING.md) for the reports, running a test case by hand, the manual run record, and how to file a defect.
 
+### Performance
+
+`perf/run.sh` measures `PE-page`, `PE-scale`, and `PE-shortlist` with a load run.
+- It starts a fresh database and the jar on port 8094.
+- Through the API, it generates 500 Members, 50 Teams, 200 Resources, and 10,000 Requests.
+- It runs k6 in Docker with 50 signed-in Managers, and writes p50, p95, and max for each endpoint to `perf/results/`.
+
+It takes about ten minutes. See [`perf/README.md`](perf/README.md) for the method and the latest results.
+
 ## Configuration
 
 Settings come from `src/main/resources/application.yaml` and can be overridden with environment variables:
