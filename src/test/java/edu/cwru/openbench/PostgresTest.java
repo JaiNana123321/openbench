@@ -38,7 +38,7 @@ import org.testcontainers.utility.MountableFile;
 public abstract class PostgresTest {
 
     @ServiceConnection
-    protected static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    public static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
             .withCopyFileToContainer(
                     MountableFile.forHostPath("docker/postgres-init/01-openbench-app.sql"),
                     "/docker-entrypoint-initdb.d/01-openbench-app.sql");

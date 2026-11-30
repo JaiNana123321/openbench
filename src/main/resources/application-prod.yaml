@@ -1,0 +1,37 @@
+# Profile `prod`: HTTPS only, as SE-https asks (design Section 7, "Authentication and Sessions").
+# Every secret comes from the environment; nothing here works without it:
+#   OPENBENCH_TLS_KEYSTORE           the PKCS12 keystore with the server's key and certificate,
+#                                    such as file:/etc/openbench/tls.p12 (README, "Configuration")
+#   OPENBENCH_TLS_KEYSTORE_PASSWORD  its password
+#   SPRING_DATASOURCE_URL            the database, such as jdbc:postgresql://db:5432/openbench
+#   SPRING_DATASOURCE_PASSWORD       the password of openbench_app
+#   SPRING_FLYWAY_USER               the schema owner, which alone runs the migrations
+#   SPRING_FLYWAY_PASSWORD           its password
+server:
+  port: 8443
+  ssl:
+    enabled: true
+    key-store: ${OPENBENCH_TLS_KEYSTORE}
+    key-store-password: ${OPENBENCH_TLS_KEYSTORE_PASSWORD}
+    key-store-type: PKCS12
+  servlet:
+    session:
+      cookie:
+        # The browser sends the session cookie over HTTPS only. Spring Security sends
+        # Strict-Transport-Security on every secure response by default.
+        secure: true
+
+spring:
+  docker:
+    compose:
+      # The database comes from the environment, never from compose.yaml's development container,
+      # whose connection details would replace the application role below with the schema owner.
+      enabled: false
+  datasource:
+    # The application's role (docker/postgres-init, migration V7): reads and writes rows, owns no
+    # table, so it cannot change the schema or bypass the append-only ledger.
+    username: openbench_app
+
+springdoc:
+  swagger-ui:
+    enabled: false

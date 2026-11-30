@@ -77,6 +77,34 @@ Settings come from `src/main/resources/application.yaml` and can be overridden w
 | `SERVER_SERVLET_SESSION_COOKIE_SECURE`                                                  | Mark the session cookie `Secure`; set it to `true` behind HTTPS                                                                                            | `false`             |
 | `OPENBENCH_JOBS_ENABLED`                                                                  | Run the scheduled jobs (every minute, lapsed Objection Windows and then waitlist expiry; daily, the Period rollover) and the rollover catch-up at start-up     | `true`                |
 
+### HTTPS with the `prod` profile
+
+The `prod` profile (`src/main/resources/application-prod.yaml`) serves HTTPS only, on port 8443. It marks the session cookie `Secure`, sends `Strict-Transport-Security`, and turns off Swagger UI. It connects as `openbench_app` while Flyway connects as the schema owner, and it ignores `compose.yaml`, so every connection setting comes from the environment. It needs a PKCS12 keystore with a certificate for the host name. Keep the keystore outside the repository and never commit one.
+
+On a laptop, make a certificate for `localhost` in one of two ways:
+
+- **With [mkcert](https://github.com/FiloSottile/mkcert)**, which the browser trusts after `mkcert -install` has added its local authority. Run `mkcert -pkcs12 -p12-file ~/.openbench/tls.p12 localhost 127.0.0.1`. mkcert's keystore password is `changeit`.
+- **With the JDK's `keytool`**, as a self-signed certificate. The browser warns about it once. Run the command below.
+
+```sh
+mkdir -p ~/.openbench
+keytool -genkeypair -alias openbench -keyalg EC -groupname secp256r1 -dname CN=localhost \
+  -ext san=dns:localhost,ip:127.0.0.1 -validity 365 -storetype PKCS12 \
+  -keystore ~/.openbench/tls.p12 -storepass changeit
+```
+
+Then start the database, and start the application with the profiles `prod` and `demo`:
+
+```sh
+docker compose up -d                       # its init script creates the role openbench_app
+export OPENBENCH_TLS_KEYSTORE=file:$HOME/.openbench/tls.p12 OPENBENCH_TLS_KEYSTORE_PASSWORD=changeit
+export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:$(docker compose port postgres 5432 | cut -d: -f2)/openbench
+export SPRING_DATASOURCE_PASSWORD=openbench_app SPRING_FLYWAY_USER=openbench SPRING_FLYWAY_PASSWORD=openbench
+mvn spring-boot:run -Dspring-boot.run.profiles=prod,demo
+```
+
+The application is at <https://localhost:8443>. Plain HTTP is not served. These passwords are the local ones from `compose.yaml` and `docker/postgres-init`. In production, take every value from a secret store.
+
 ## Web client
 
 The React client is in `web/` and is served by the same process. `mvn verify` builds it into the jar. To work on it with hot reload, run `npm run dev` in `web/` against the running back end. [`web/README.md`](web/README.md) covers its layout, how to add a screen, how to call the API, and how to test it.
