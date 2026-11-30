@@ -660,6 +660,35 @@ textarea:focus {
   color: var(--ink-muted);
 }
 
+/* The demo profile's one-click sign-in, under the form. */
+.quick-sign-in {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.quick-sign-in h2 {
+  margin-bottom: var(--space-3);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.quick-sign-in ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quick-sign-in .button {
+  justify-content: flex-start;
+  height: 32px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
 /* ------------------------------------------------------------------ Home page */
 
 .link-grid {

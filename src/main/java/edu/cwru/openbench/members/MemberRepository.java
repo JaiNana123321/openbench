@@ -1,5 +1,6 @@
 package edu.cwru.openbench.members;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -13,6 +14,9 @@ interface MemberRepository extends JpaRepository<Member, Long> {
 
     @Query("select m.id from Member m where m.active order by m.id")
     List<Long> findActiveIds();
+
+    @Query("select m.id from Member m where m.active and m.username in :usernames order by m.id")
+    List<Long> findActiveIdsByUsernameIn(Collection<String> usernames);
 
     long countByTeamIdAndActiveTrue(Long teamId);
 

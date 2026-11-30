@@ -4,6 +4,8 @@ import edu.cwru.openbench.common.Problems;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -29,7 +31,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *       GET /api/me, or 401 {@code BAD_CREDENTIALS}; POST /api/logout answers 204. After repeated
  *       failures, it answers 429 {@code SIGN_IN_THROTTLED} for a while ({@link SignInThrottle}).
  *   <li>Everything under /api needs a signed-in Member: 401 {@code UNAUTHENTICATED}, never a redirect.
- *       Roles are checked by {@code @PreAuthorize} on the services (403 {@code FORBIDDEN}).
+ *       Roles are checked by {@code @PreAuthorize} on the services (403 {@code FORBIDDEN}). The one
+ *       exception is GET /api/demo/accounts under the profile {@code demo} (quick sign-in).
  *   <li>CSRF is cookie to header: script reads the cookie {@code XSRF-TOKEN} and sends it back in
  *       {@code X-XSRF-TOKEN} on every POST, PUT, and DELETE, the login included (403
  *       {@code CSRF_REJECTED} otherwise).
@@ -60,13 +63,20 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, LoginHandler login, SecurityProblems problems,
-            SessionRegistry sessions, SignInThrottle throttle) throws Exception {
+            SessionRegistry sessions, SignInThrottle throttle, Environment environment) throws Exception {
+        // The quick sign-in's list of demo Members is open under the profile demo alone; elsewhere
+        // the path is an unknown /api path like any other.
+        boolean demo = environment.matchesProfiles("demo");
         return http
                 // Repeated failed sign-ins wait before the next attempt (429 SIGN_IN_THROTTLED).
                 .addFilterBefore(new SignInThrottleFilter(throttle, problems), UsernamePasswordAuthenticationFilter.class)
-                .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/api/**").authenticated()
-                        .anyRequest().permitAll())
+                .authorizeHttpRequests(requests -> {
+                    if (demo) {
+                        requests.requestMatchers(HttpMethod.GET, "/api/demo/accounts").permitAll();
+                    }
+                    requests.requestMatchers("/api/**").authenticated()
+                            .anyRequest().permitAll();
+                })
                 .formLogin(form -> form
                         // The client's sign-in route; naming it also turns off Spring's generated page.
                         .loginPage("/login")
