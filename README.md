@@ -10,37 +10,67 @@ Fotih Turopov - fotihturopov@gmail.com
 
 An internal resource marketplace: a Team's Manager posts one Request for people, Exclusive resources such as rooms, and Metered capacity such as GPU hours, and the system allocates each line under its Allocation Class and settles it in credits.
 
-The specification (SRS, design document, ADRs) is in [`docs/`](docs/README.md); the domain vocabulary is in [`CONTEXT.md`](CONTEXT.md).
+## Quick start
+
+With Docker running, and nothing else installed:
+
+```sh
+git clone https://github.com/JaiNana123321/openbench.git
+cd openbench
+scripts/demo-reset.sh --docker
+```
+
+Open [http://localhost:8080](http://localhost:8080) and sign in as `alice` with the password `demo`, the Manager of the Platform Team. The script prints the other logins and the demo's Day D. The first build downloads Maven's dependencies and Node and takes about two minutes; later ones take seconds.
+
+## What it does
+
+![A submitted Request with a Person line awaiting approval, a meeting room and GPU hours held](docs/images/request-screen.png)
+
+Teams lend each other people, book shared instruments and rooms, and draw on shared compute, and they pay for it in credits from a monthly Grant. A Manager drafts one Request whose lines can mix all three kinds of resource, sees a Quote for each line, and submits it; the Request is fulfilled only when every Required line is allocated. Each line is allocated under the Allocation Class of its Resource Type:
+
+- **Matched**, for people: Members are shortlisted by skills and availability, and the lending Team's Manager approves or refuses within an Objection Window, after which the Capacity Planner decides. A lending Team earns credits for each person-day lent.
+- **Exclusive**, for resources held whole over a time window, such as rooms or a microscope: conflicts are detected in the database, unmet lines wait on a waitlist, and a Priority line can bump a standard one.
+- **Metered**, for divisible capacity such as GPU hours: lines draw on a pool's capacity hour by hour, within an optional per-Team quota.
+
+The domain vocabulary is in [`CONTEXT.md`](CONTEXT.md); the specification (SRS, design document, ADRs) and the functional test cases are in [`docs/`](docs/README.md).
 
 ## Prerequisites
 
-- Either Nix with direnv (`direnv allow` loads JDK 25, Maven, Node 24, and psql 16 from `flake.nix`), or JDK 25 and Maven 3.9.
-- Docker. The tests start PostgreSQL 16 with Testcontainers, and the application starts it from `compose.yaml`.
-
-## Run the tests
-
-```sh
-mvn verify
-```
-
-This runs the unit tests, the integration tests on PostgreSQL 16 with the production migrations, and the ArchUnit test of the module rules. When `web/package.json` exists, the build also installs Node, runs `npm ci` and `npm run build` in `web/`, and packs the client into the jar; add `-Dskip.npm -Dskip.installnodenpm` to skip that.
-
-`mvn verify` also gates server coverage with JaCoCo (report in `target/site/jacoco/`) and writes the functional test case run report to `target/test-cases/report.md`; `npm --prefix web run coverage` runs the client tests with coverage. See [TESTING.md](TESTING.md) for the reports, running a test case by hand, the manual run record, and how to file a defect.
+- To run the application: Docker.
+- To build and test it: JDK 25 and Maven 3.9, or Nix with direnv (`direnv allow` loads JDK 25, Maven, Node 24, and psql 16 from `flake.nix`), and Docker. The tests start PostgreSQL 16 with Testcontainers, and `mvn spring-boot:run` starts it from `compose.yaml`.
 
 ## Run the application with demo data
+
+### With Docker
+
+```sh
+docker compose --profile app up --build
+```
+
+This builds the application image (`Dockerfile`) and starts it with the database from `compose.yaml`. Flyway migrates the database, and the `demo` profile adds the demo world's seed data (`src/main/resources/db/demo`). In the container the application connects to the database as the schema owner, as it does under `mvn spring-boot:run`. `docker compose --profile app stop` stops it and keeps the data; `docker compose --profile app down -v` removes the database. Set `OPENBENCH_PORT` to publish it on a port other than 8080.
+
+### With Maven
 
 ```sh
 mvn spring-boot:run -Dspring-boot.run.profiles=demo
 ```
 
-Spring Boot starts the database from `compose.yaml`, Flyway migrates it, and the `demo` profile adds the demo world's seed data (`src/main/resources/db/demo`). The application listens on [http://localhost:8080](http://localhost:8080); the API is under `/api`, and its OpenAPI document is at `/api/docs` (browsable at `/api/docs/ui` once signed in). Stopping the application stops the database container and keeps its data; `docker compose down` removes it.
+Spring Boot starts only the database from `compose.yaml` (the `app` service sits under the profile `app`), Flyway migrates it, and the `demo` profile adds the seed data. Stopping the application stops the database container and keeps its data; `docker compose down` removes it.
+
+Either way, the application listens on [http://localhost:8080](http://localhost:8080); the API is under `/api`, and its OpenAPI document is at `/api/docs` (browsable at `/api/docs/ui` once signed in).
+
+### Reset the demo world
+
+```sh
+scripts/demo-reset.sh            # with Maven, in the background; log in target/demo-app.log
+scripts/demo-reset.sh --docker   # with Docker only
+```
+
+The script removes the database, starts the application with fresh demo data, waits until it answers, and prints the URL, the demo logins, Day D, and how to stop the application. Day D is the first Wednesday at least 14 days after the day the database is created, in the company time zone; the seed lays out the availability around it, and the test cases count their days from it. `OPENBENCH_PORT` and `COMPOSE_PROJECT_NAME` change the port and the Compose project. The script fails with a message when Docker is not running or the port is taken.
 
 The seed posts each Team's Grant for the Period containing the day the database is created. When a Period (a calendar month) ends, the rollover job expires each Team's unspent granted credits, keeps earned credits, and posts the next Period's planned Grant. It runs at 00:05 company time, and at start-up for a boundary the application missed while stopped.
 
-If Flyway refuses to start, run `docker compose down -v` and start again, which recreates the database. Flyway refuses in two cases:
-
-- a migration's checksum differs from the one it applied, as happened when the seed changed on 2026-11-07;
-- a migration is numbered below the last one it applied. Branches are merged in the order they finish, so a migration can land after a higher-numbered one.
+If Flyway refuses to start, run `docker compose down -v` (or the script) and start again, which recreates the database.
 
 A quick check from the command line:
 
@@ -66,13 +96,23 @@ Every demo Member's password is `demo`.
 | `dave`  | Dave Kim    | Operations | Resource Owner       |
 | `erin`  | Erin Walsh  | Operations | Capacity Planner     |
 
+## Run the tests
+
+```sh
+mvn verify
+```
+
+This runs the unit tests, the integration tests on PostgreSQL 16 with the production migrations, and the ArchUnit test of the module rules. The build also installs Node, runs `npm ci` and `npm run build` in `web/`, and packs the client into the jar; add `-Dskip.npm -Dskip.installnodenpm` to skip that.
+
+`mvn verify` also gates server coverage with JaCoCo (report in `target/site/jacoco/`) and writes the functional test case run report to `target/test-cases/report.md`; `npm --prefix web run coverage` runs the client tests with coverage. See [TESTING.md](TESTING.md) for the reports, running a test case by hand, the manual run record, and how to file a defect.
+
 ## Configuration
 
 Settings come from `src/main/resources/application.yaml` and can be overridden with environment variables:
 
 | Variable                                                                                  | Meaning                                                                                                                                                        | Default               |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | The database. In production the application connects as `openbench_app` and Flyway as the schema owner (`SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD`). | from `compose.yaml` |
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | The database. In production the application connects as `openbench_app` and Flyway as the schema owner (`SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD`); the demo setups above connect as the schema owner. | from `compose.yaml` |
 | `OPENBENCH_ZONE`                                                                        | The company time zone                                                                                                                                          | `America/New_York`  |
 | `SERVER_SERVLET_SESSION_COOKIE_SECURE`                                                  | Mark the session cookie `Secure`; set it to `true` behind HTTPS                                                                                            | `false`             |
 | `OPENBENCH_JOBS_ENABLED`                                                                  | Run the scheduled jobs (every minute, lapsed Objection Windows and then waitlist expiry; daily, the Period rollover) and the rollover catch-up at start-up     | `true`                |
