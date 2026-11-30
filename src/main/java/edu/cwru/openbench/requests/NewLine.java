@@ -33,5 +33,5 @@ public record NewLine(
         ResourceId namedResourceId,
         WeeklyRecurrence recurrence,
         MemberId namedMemberId,
-        List<SkillId> skills,
+        List<@NotNull SkillId> skills,
         ServiceTierId tierId) {}
