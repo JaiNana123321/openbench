@@ -64,6 +64,7 @@ Either way, the application listens on [http://localhost:8080](http://localhost:
 ```sh
 scripts/demo-reset.sh            # with Maven, in the background; log in target/demo-app.log
 scripts/demo-reset.sh --docker   # with Docker only
+scripts/demo-reset.sh --showcase # the showcase world below; combines with --docker
 ```
 
 The script removes the database, starts the application with fresh demo data, waits until it answers, and prints the URL, the demo logins, Day D, and how to stop the application. Day D is the first Wednesday at least 14 days after the day the database is created, in the company time zone; the seed lays out the availability around it, and the test cases count their days from it. `OPENBENCH_PORT` and `COMPOSE_PROJECT_NAME` change the port and the Compose project. The script fails with a message when Docker is not running or the port is taken.
@@ -80,6 +81,19 @@ TOKEN=$(awk '$6 == "XSRF-TOKEN" { print $7 }' jar)
 curl -s -c jar -b jar -H "X-XSRF-TOKEN: $TOKEN" -d username=alice -d password=demo http://localhost:8080/api/login
 curl -s -c jar -b jar http://localhost:8080/api/me                       # 200, Alice
 ```
+
+### The showcase world
+
+```sh
+scripts/demo-reset.sh --showcase            # add --docker to run it in a container
+```
+
+The profile `showcase`, only together with `demo` (`-Dspring-boot.run.profiles=demo,showcase`, or `OPENBENCH_PROFILES=demo,showcase` for Compose), is the final demo's world. On a fresh database, a start-up step signs in as the demo Members and creates, through the application services, 13 Requests across the three Teams (three of them start within the next two hours), two Loans with their Earnings, a Release with its Refund, a Waiting and a Pending Request, and three Suggestions, so every panel of the dashboard has data. With any Request in the database it skips. The script lists the Requests it made. Reset on the evening before the demo, so the first windows are past and utilization to date shows them. The storyline needs no preparation:
+
+1. alice submits "Imaging study": Microscopy ×1 (Rita is the only Candidate) on D, Microscope 1 D 10:00–12:00, 8 GPU units D 13:00–17:00. It is Pending, and she selects Rita.
+2. bob approves Rita: Allocated, the Charges post, the Loan forms, Research earns.
+3. Research's standard "Live-cell imaging" holds Microscope 1 on D+7 10:00–12:00. alice's Priority line for it Bumps it: a full Refund, the head of the waitlist, and bob is notified.
+4. erin opens the dashboard and Platform's Statement; dave opens Microscope 1's timeline.
 
 ### Demo logins
 

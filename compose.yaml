@@ -4,7 +4,8 @@
 #   the schema owner. The host port is chosen by Docker; `docker compose port postgres 5432` shows it.
 # - `docker compose --profile app up --build` also builds and starts `app`, the whole application with
 #   the demo data, on http://localhost:8080 (OPENBENCH_PORT changes the host port). `app` sits under
-#   the profile `app` so that the development path above never starts it.
+#   the profile `app` so that the development path above never starts it. OPENBENCH_PROFILES sets
+#   its Spring profiles (default demo; scripts/demo-reset.sh --showcase passes demo,showcase).
 #
 # The init script creates the application role openbench_app.
 services:
@@ -32,7 +33,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: demo
+      SPRING_PROFILES_ACTIVE: ${OPENBENCH_PROFILES:-demo}
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
       # The schema owner, as under `mvn spring-boot:run`: Flyway migrates and the application runs
       # on the same connection.
