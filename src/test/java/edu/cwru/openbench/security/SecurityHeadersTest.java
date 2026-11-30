@@ -29,6 +29,19 @@ class SecurityHeadersTest extends PostgresTest {
         expectTheHeaders(mvc.perform(get("/api/me")).andExpect(status().isUnauthorized()));
     }
 
+    @Test
+    void relaxesOnlyTheStylesOfSwaggerUi() throws Exception {
+        String username = unique("alice");
+        testData().member(testData().team(unique("Platform")), username);
+
+        mvc.perform(get("/api/docs/swagger-ui/index.html").with(signedInAs(username)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Security-Policy",
+                        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                                + "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"))
+                .andExpect(header().string("Referrer-Policy", "same-origin"));
+    }
+
     private static void expectTheHeaders(ResultActions response) throws Exception {
         response
                 .andExpect(header().string("Content-Security-Policy",

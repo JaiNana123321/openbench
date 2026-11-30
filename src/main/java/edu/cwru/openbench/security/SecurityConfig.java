@@ -18,7 +18,12 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -39,7 +44,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *   <li>Paths outside /api are the client's and are open.
  *   <li>Deactivating a Member, granting or revoking a role, and moving a Member to another Team end
  *       the Member's sessions ({@link SessionExpiry}); the next call answers 401 {@code UNAUTHENTICATED}.
- *   <li>Every response carries {@link #CONTENT_SECURITY_POLICY}, {@code Referrer-Policy: same-origin}, and
+ *   <li>Every response carries {@link #CONTENT_SECURITY_POLICY} (Swagger UI's pages
+ *       {@link #SWAGGER_UI_POLICY}), {@code Referrer-Policy: same-origin}, and
  *       {@link #PERMISSIONS_POLICY}, besides Spring Security's defaults ({@code X-Content-Type-Options},
  *       {@code X-Frame-Options}, {@code Cache-Control}, and on HTTPS {@code Strict-Transport-Security}).
  * </ul>
@@ -57,6 +63,16 @@ class SecurityConfig {
      */
     static final String CONTENT_SECURITY_POLICY = "default-src 'self'; img-src 'self' data:; style-src 'self'; "
             + "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+
+    /**
+     * The policy of Swagger UI's pages only: its bundle injects {@code <style>} elements at run time,
+     * which Chrome blocks under {@link #CONTENT_SECURITY_POLICY}. Scripts stay same-origin. The prod
+     * profile turns Swagger UI off.
+     */
+    static final String SWAGGER_UI_POLICY = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+            + "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+
+    private static final RequestMatcher SWAGGER_UI = PathPatternRequestMatcher.withDefaults().matcher("/api/docs/swagger-ui/**");
 
     /** No page of OpenBench uses the camera, the microphone, or the location. */
     static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
@@ -103,7 +119,10 @@ class SecurityConfig {
                 // A 401 answers the call; there is no page to return to after signing in.
                 .requestCache(cache -> cache.requestCache(new NullRequestCache()))
                 .headers(headers -> headers
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(SWAGGER_UI),
+                                new ContentSecurityPolicyHeaderWriter(CONTENT_SECURITY_POLICY)))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(SWAGGER_UI,
+                                new ContentSecurityPolicyHeaderWriter(SWAGGER_UI_POLICY)))
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN))
                         .permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY)))
                 .build();
