@@ -25,16 +25,30 @@ const STATES: Record<HoldingState, { label: string; tone: Tone }> = {
   ALLOCATED: { label: 'Allocated', tone: 'success' },
 };
 
+/** How far ahead the timeline looks by default: far enough to show what is booked in the coming weeks. */
+export const DEFAULT_TIMELINE_DAYS = 28;
+
+/** The day `days` after `day`, both as the API writes days ("2026-12-16"). */
+export function daysAfter(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 /**
- * The timeline of an Exclusive Resource (SRS Inventory.View.Holder): for a window, by default today
- * from 08:00 to 18:00 company time, each part free, on Hold, or allocated, with the holding Team and
- * Request where the server shows them. The table is the timeline; the bar above it only repeats it.
+ * The timeline of an Exclusive Resource (SRS Inventory.View.Holder): for a window, by default from
+ * 08:00 today to 18:00 four weeks later, company time, each part free, on Hold, or allocated, with the
+ * holding Team and Request where the server shows them. The table is the timeline; the bar above it
+ * only repeats it.
  */
 export function ResourceTimeline({ resourceId }: { resourceId: Id }) {
   const me = useCurrentMember();
   const [shown, setShown] = useState(() => {
     const today = todayInCompanyZone();
-    return { from: toInstant(`${today}T08:00`), to: toInstant(`${today}T18:00`) };
+    return {
+      from: toInstant(`${today}T08:00`),
+      to: toInstant(`${daysAfter(today, DEFAULT_TIMELINE_DAYS)}T18:00`),
+    };
   });
   const [from, setFrom] = useState(toPickerValue(shown.from));
   const [to, setTo] = useState(toPickerValue(shown.to));

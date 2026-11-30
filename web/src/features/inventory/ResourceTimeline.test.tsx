@@ -7,6 +7,14 @@ import { json, mockApi, problem, session } from '../../test/mockApi';
 import { renderApp } from '../../test/renderApp';
 import { toInstant, todayInCompanyZone } from '../../ui';
 import { gpu, gpuNodeA, meetingRoom, roomA } from './fixtures';
+import { DEFAULT_TIMELINE_DAYS, daysAfter } from './ResourceTimeline';
+
+describe('daysAfter', () => {
+  it('counts days across a month and a year end', () => {
+    expect(daysAfter('2026-11-29', 28)).toBe('2026-12-27');
+    expect(daysAfter('2026-12-20', 28)).toBe('2027-01-17');
+  });
+});
 
 // inv-holder: Room A on D (Wednesday, December 2, 2026), 08:00 to 18:00. A1 (Platform) has it 10:00
 // to 12:00; B1 (Research) holds it 14:00 to 16:00 while it is Pending.
@@ -67,12 +75,12 @@ describe('Resource timeline', () => {
     // The Resource Owner has no Request screen, so the Requests are not links.
     expect(within(table).queryByRole('link')).not.toBeInTheDocument();
 
-    // By default the window is today from 08:00 to 18:00, company time.
+    // By default the window runs from 08:00 today to 18:00 four weeks later, company time.
     const [call] = server.callsTo('GET /api/inventory/resources/:id/holders');
     const today = todayInCompanyZone();
     expect(call.path).toBe('/api/inventory/resources/21/holders');
     expect(call.query.get('from')).toBe(toInstant(`${today}T08:00`));
-    expect(call.query.get('to')).toBe(toInstant(`${today}T18:00`));
+    expect(call.query.get('to')).toBe(toInstant(`${daysAfter(today, DEFAULT_TIMELINE_DAYS)}T18:00`));
   });
 
   it('shows a Member the states without the holders the server leaves out', async () => {

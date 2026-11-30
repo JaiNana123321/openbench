@@ -106,14 +106,14 @@ describe('Ending a Loan early from the Request detail (rel-loan-prorate)', () =>
     expect(server.callsTo('POST /api/loans/:id/end')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'End Loan early' }));
 
-    expect(await screen.findByText(/now covers Nov 25, 2026 to Nov 25, 2026, 1 person-day lent/)).toBeInTheDocument();
+    expect(await screen.findByText(/now covers Nov 25, 2026, 1 person-day lent/)).toBeInTheDocument();
     const posted = server.callsTo('POST /api/loans/:id/end');
     expect(posted.map((call) => call.path)).toEqual(['/api/loans/77/end']);
     expect(JSON.parse(posted[0].body ?? '')).toEqual({ newEnd: '2026-11-25' });
     const row = within(await screen.findByRole('table', { name: 'Loans of line 1' })).getByRole('row', {
       name: /Dave Kim/,
     });
-    await vi.waitFor(() => expect(row).toHaveTextContent('Nov 25, 2026 to Nov 25, 2026'));
+    await vi.waitFor(() => expect(row).toHaveTextContent('Nov 25, 2026'));
     expect(row).toHaveTextContent('Ended early');
   });
 

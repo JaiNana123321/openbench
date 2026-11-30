@@ -130,8 +130,9 @@ export function formatDay(day: LocalDate): string {
   return dayFormat.format(new Date(`${day}T00:00:00Z`));
 }
 
-/** An inclusive range of days: "Oct 1, 2026 to Oct 31, 2026". */
+/** An inclusive range of days: "Oct 1, 2026 to Oct 31, 2026", or one day alone: "Oct 1, 2026". */
 export function formatDayRange(range: DayRange): string {
+  if (range.from === range.to) return formatDay(range.from);
   return `${formatDay(range.from)} to ${formatDay(range.to)}`;
 }
 

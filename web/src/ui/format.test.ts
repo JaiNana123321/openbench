@@ -73,6 +73,10 @@ describe('formatDay and formatDayRange', () => {
     expect(formatDay('2026-10-01')).toBe('Oct 1, 2026');
     expect(formatDayRange({ from: '2026-10-01', to: '2026-10-31' })).toBe('Oct 1, 2026 to Oct 31, 2026');
   });
+
+  it('show a range of one day as that day alone', () => {
+    expect(formatDayRange({ from: '2026-12-16', to: '2026-12-16' })).toBe('Dec 16, 2026');
+  });
 });
 
 describe('todayInCompanyZone', () => {
