@@ -1,0 +1,14 @@
+# The Dockerfile copies only pom.xml, src/, and web/; this keeps the build context small.
+.git
+.scratch/
+.direnv/
+.claude/
+.idea/
+.vscode/
+target/
+web/node_modules/
+web/dist/
+web/coverage/
+demo-2-reports/
+docs/
+**/.DS_Store
