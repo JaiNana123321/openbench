@@ -47,6 +47,24 @@ describe('LoginPage', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
+  it('shows the wait of a throttled sign-in (429 SIGN_IN_THROTTLED)', async () => {
+    mockApi({
+      'GET /api/me': session(null),
+      'POST /api/login': problem(429, 'SIGN_IN_THROTTLED', 'Too many failed sign-ins. Try again in 30 seconds.'),
+    });
+    const { user, router } = renderApp('/login');
+
+    await user.type(screen.getByLabelText('Username'), 'alice');
+    await user.type(screen.getByLabelText('Password'), 'demo');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Sign-in failedToo many failed sign-ins. Try again in 30 seconds.',
+    );
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    expect(router.state.location.pathname).toBe('/login');
+  });
+
   it('returns to the page the guard sent the visitor from', async () => {
     let signedIn = false;
     mockApi({

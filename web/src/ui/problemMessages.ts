@@ -50,6 +50,7 @@ export const problemMessages: Readonly<Record<string, string>> = {
   RESOURCE_RETIRED: 'Resource is retired',
   RESOURCE_UNKNOWN: 'Resource not found',
   SHORTLIST_TOO_SHORT: 'Not enough Candidates',
+  SIGN_IN_THROTTLED: 'Too many attempts',
   SKILL_NAME_TAKEN: 'Name already taken',
   SKILL_RETIRED: 'Skill is retired',
   SKILL_UNKNOWN: 'Skill not found',

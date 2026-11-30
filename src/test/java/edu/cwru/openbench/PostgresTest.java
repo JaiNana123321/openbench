@@ -31,8 +31,12 @@ import org.testcontainers.utility.MountableFile;
  * <p>The scheduled jobs are off ({@code openbench.jobs.enabled=false}): a test calls a job's
  * {@code run()} itself. The injected {@code Clock} is a {@link MovableClock}, the real time until a
  * test sets it; a test that sets it resets it when it ends.
+ *
+ * <p>Every MockMvc request comes from 127.0.0.1, so the sign-in throttle's per-address limit is raised
+ * far above what the suite's failed sign-ins reach; the per-username limit stays as configured.
+ * A test of the throttle uses unique usernames and a remote address of its own.
  */
-@SpringBootTest(properties = "openbench.jobs.enabled=false")
+@SpringBootTest(properties = {"openbench.jobs.enabled=false", "openbench.sign-in-throttle.address-failures=1000000"})
 @Import(MovableClock.Config.class)
 @AutoConfigureMockMvc
 public abstract class PostgresTest {
