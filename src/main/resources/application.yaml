@@ -44,7 +44,9 @@ openbench:
   # doubled for each further failure up to the longest backoff: 429 SIGN_IN_THROTTLED with Retry-After.
   sign-in-throttle:
     username-failures: 5
-    address-failures: 5
+    # Higher than per username: several people can share one address (an office behind NAT, or the
+    # one laptop of a demo), and their typos should not lock each other out after five.
+    address-failures: 20
     window: 15m
     first-backoff: 30s
     longest-backoff: 15m
