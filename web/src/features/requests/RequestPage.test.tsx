@@ -251,6 +251,31 @@ describe('RequestPage, the Request detail', () => {
     expect(history[4]).toHaveTextContent('Request Submitted to Waiting');
   });
 
+  it('names a change within one state once, with its note', async () => {
+    const selected: RequestDetail = {
+      ...bobWaiting,
+      history: [
+        ...bobWaiting.history,
+        {
+          at: '2026-10-23T10:06:00-04:00',
+          line: bobWaiting.lines[0].line.id,
+          fromState: 'WAITING',
+          toState: 'WAITING',
+          actor: 1,
+          actorName: 'Bob Patel',
+          note: 'Selected Rita Gomez; approval requested.',
+        },
+      ],
+    };
+    serve({ ...aliceDraft, request: bobWaiting.request }, bob, { 'GET /api/requests/:id': json(selected) });
+    renderApp('/requests/43');
+
+    const history = within(await screen.findByRole('list', { name: 'History' })).getAllByRole('listitem');
+    expect(history[5]).toHaveTextContent('Bob Patel: Line 1 Waiting');
+    expect(history[5]).not.toHaveTextContent('Waiting to Waiting');
+    expect(history[5]).toHaveTextContent('Selected Rita Gomez; approval requested.');
+  });
+
   it('lets the Team’s Manager withdraw a Waiting Request', async () => {
     let withdrawn = false;
     const server = serve({ ...aliceDraft, request: bobWaiting.request }, bob, {

@@ -70,7 +70,7 @@ describe('Loans on a profile (prf-visibility, mat-loan-form)', () => {
 
     const loans = await screen.findByRole('table', { name: 'Loans' });
     const row = within(loans).getByRole('row', { name: /Research/ });
-    expect(row).toHaveTextContent('Nov 25, 2026 to Nov 25, 2026 (ended early)');
+    expect(row).toHaveTextContent('Nov 25, 2026 (ended early)');
     expect(row).toHaveTextContent('1');
   });
 

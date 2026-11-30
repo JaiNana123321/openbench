@@ -60,8 +60,8 @@ export function RequestDetailView({ id }: { id: Id }) {
         subtitle={
           <>
             {request.team.name} Team <StatusBadge status={request.state} />
-            {request.submittedAt && <> Submitted {formatInstant(request.submittedAt)}</>}
-            {request.windowEndsAt && <> Objection Window until {formatInstant(request.windowEndsAt)}</>}
+            {request.submittedAt && <> · Submitted {formatInstant(request.submittedAt)}</>}
+            {request.windowEndsAt && <> · Objection Window until {formatInstant(request.windowEndsAt)}</>}
           </>
         }
         actions={
@@ -216,6 +216,8 @@ function lineColumns(number: Map<Id, number>, lines: readonly LineDetail[]): Col
 function eventText(event: RequestEvent, number: Map<Id, number>): string {
   const subject = event.line === null ? 'Request' : `Line ${number.get(event.line) ?? event.line}`;
   if (event.fromState === null) return `${subject} created as ${formatEnum(event.toState)}`;
+  // A change within one state, such as selecting a Candidate; the note says what changed.
+  if (event.fromState === event.toState) return `${subject} ${formatEnum(event.toState)}`;
   return `${subject} ${formatEnum(event.fromState)} to ${formatEnum(event.toState)}`;
 }
 

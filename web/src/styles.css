@@ -118,6 +118,11 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
+/* An amount or "No price" stays on one line; headers may still wrap to keep tables narrow. */
+td.numeric {
+  white-space: nowrap;
+}
+
 /* ------------------------------------------------------------------ Application shell */
 
 .app-header {
@@ -129,11 +134,13 @@ code {
   box-shadow: 0 1px 0 rgb(0 0 0 / 20%);
 }
 
+/* Wider than the page: a Manager's or Planner's menu, Notifications, the Member, and Sign out fit on
+   one line from 1280px up. Below that the menu scrolls sideways rather than push Sign out off. */
 .app-header__inner {
   display: flex;
   align-items: center;
-  gap: var(--space-6);
-  max-width: var(--page-width);
+  gap: var(--space-4);
+  max-width: calc(var(--page-width) + 240px);
   height: 60px;
   margin: 0 auto;
   padding: 0 var(--space-5);
@@ -141,6 +148,7 @@ code {
 
 .brand {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
   color: inherit;
@@ -165,14 +173,20 @@ code {
 .main-nav {
   display: flex;
   flex: 1;
-  gap: var(--space-1);
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .main-nav a {
-  padding: 6px var(--space-3);
+  flex-shrink: 0;
+  padding: 6px 10px;
   border-radius: var(--radius);
   color: rgb(255 255 255 / 78%);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .main-nav a:hover {
@@ -188,8 +202,9 @@ code {
 
 .session {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .session__who {
@@ -197,6 +212,7 @@ code {
   flex-direction: column;
   align-items: flex-end;
   line-height: 1.25;
+  white-space: nowrap;
 }
 
 .session__name {
@@ -874,10 +890,11 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px var(--space-3);
+  padding: 6px 10px;
   border-radius: var(--radius);
   color: rgb(255 255 255 / 78%);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .notices-link:hover {
