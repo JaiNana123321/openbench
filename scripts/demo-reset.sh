@@ -2,12 +2,14 @@
 # Resets the demo database and starts OpenBench with the demo data, then prints the URL, the demo
 # logins, the demo's Day D, and how to stop the application.
 #
-# Usage: scripts/demo-reset.sh [--docker]
+# Usage: scripts/demo-reset.sh [--docker] [--showcase]
 #
 #   (default)  mvn spring-boot:run -Dspring-boot.run.profiles=demo, in the background, with its log
 #              in target/demo-app.log. Needs JDK 25 and Maven 3.9 (mvn on the PATH) and Docker.
 #   --docker   docker compose --profile app up -d --build: the application in a container. Needs
 #              only Docker.
+#   --showcase the final demo's world: the profiles demo,showcase, which add a history of Requests,
+#              Loans, and Suggestions to the demo world at start-up (README, "The showcase world").
 #
 # Environment:
 #   OPENBENCH_PORT        the host port of the application (default 8080)
@@ -31,16 +33,23 @@ die() {
 }
 
 usage() {
-    sed -n '2,17s/^# \{0,1\}//p' "$0"
+    sed -n '2,19s/^# \{0,1\}//p' "$0"
 }
 
 docker_mode=false
-case "${1:-}" in
-    "") ;;
-    --docker) docker_mode=true ;;
-    -h | --help) usage; exit 0 ;;
-    *) usage >&2; exit 2 ;;
-esac
+profiles=demo
+world="the demo world (the test world of the test case document)"
+for argument in "$@"; do
+    case "$argument" in
+        --docker) docker_mode=true ;;
+        --showcase)
+            profiles=demo,showcase
+            world="the showcase world (the demo world plus the final demo's history)"
+            ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+done
 
 port_in_use() {
     (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null
@@ -103,13 +112,14 @@ fi
 # --- 2. Start the application with the demo data -----------------------------------------------
 
 export OPENBENCH_PORT="$PORT"
+export OPENBENCH_PROFILES="$profiles"
 mkdir -p target
 if $docker_mode; then
     echo "Building and starting the application in Docker (the first build takes a few minutes)..."
     docker compose --profile app up -d --build
 else
     echo "Starting the application with Maven; log in $LOG (the first build takes a few minutes)..."
-    mvn_args="-Dspring-boot.run.profiles=demo"
+    mvn_args="-Dspring-boot.run.profiles=$profiles"
     if [ "$PORT" != 8080 ]; then
         mvn_args="$mvn_args -Dspring-boot.run.arguments=--server.port=$PORT"
     fi
@@ -141,6 +151,34 @@ until [ "$(me_status)" = 401 ]; do
 done
 echo " ready."
 
+# The showcase history is created just after the server starts answering; wait for it.
+app_log() {
+    if $docker_mode; then
+        docker compose --profile app logs --no-log-prefix app 2>/dev/null || true
+    else
+        cat "$LOG" 2>/dev/null || true
+    fi
+}
+if [ "$profiles" = demo,showcase ]; then
+    printf 'Waiting for the showcase history'
+    waited=0
+    until app_log | grep -q 'event=showcase_seeded\|event=showcase_skipped'; do
+        if app_log | grep -q 'APPLICATION FAILED TO START\|Application run failed'; then
+            echo >&2
+            app_log | tail -n 40 >&2
+            die "the showcase history failed; the end of the log is above"
+        fi
+        [ "$waited" -lt 120 ] || die "no showcase history after 2 minutes; see the log"
+        printf .
+        sleep 2
+        waited=$((waited + 2))
+    done
+    echo " done."
+    echo
+    echo "Showcase Requests (id, name, Manager, state):"
+    app_log | sed -n 's/.*event=showcase_request name="\([^"]*\)" request=\([0-9]*\) manager=\([a-z]*\) state=\([A-Z]*\).*/  \2  \1  (\3)  \4/p'
+fi
+
 # --- 4. Day D, exactly as V1003__demo_matched.sql computes it ------------------------------------
 
 day_d=$(docker compose exec -T postgres psql -U openbench -d openbench -Atc "
@@ -157,6 +195,7 @@ fi
 cat <<EOF
 
 OpenBench is running at $URL with a fresh demo world.
+World loaded: $world, profiles $profiles.
 
 Day D: $day_d (the first Wednesday at least 14 days after today, $ZONE)
 

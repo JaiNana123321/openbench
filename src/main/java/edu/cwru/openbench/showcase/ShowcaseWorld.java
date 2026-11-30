@@ -80,6 +80,9 @@ class ShowcaseWorld implements ApplicationRunner {
     private final MemberService members;
     private final Clock clock;
 
+    /** The Requests made by this run, in order, for the summary at its end. */
+    private final List<Made> made = new ArrayList<>();
+
     ShowcaseWorld(ShowcaseProfileCheck demoIsActive, UserDetailsService users, RequestService requests,
             RequestLifecycleService lifecycle, SuggestionService suggestions, InventoryQueries inventory,
             MemberService members, Clock clock) {
@@ -108,6 +111,7 @@ class ShowcaseWorld implements ApplicationRunner {
             log.info("event=showcase_skipped reason=requests_exist requests={}", existing);
             return false;
         }
+        made.clear();
         World world = new World();
         Days days = new Days();
         log.info("event=showcase_started day_d={} soon={}", days.d, days.soon);
@@ -168,7 +172,13 @@ class ShowcaseWorld implements ApplicationRunner {
         LocalDate annotation = days.weekdayFrom(loanDay.plusDays(2));
         lend("bob", "Dataset annotation", world.statistics, annotation, annotation, world.dave, null, null);
 
-        log.info("event=showcase_seeded day_d={}", d);
+        // The summary, one line per Request in its final state (scripts/demo-reset.sh prints it).
+        for (Made request : made) {
+            RequestState state = as(request.manager(), actor -> lifecycle.detail(actor, request.id()).request().state());
+            log.info("event=showcase_request name=\"{}\" request={} manager={} state={}", request.name(),
+                    request.id().value(), request.manager(), state);
+        }
+        log.info("event=showcase_seeded day_d={} requests={}", d, made.size());
         return true;
     }
 
@@ -192,7 +202,8 @@ class ShowcaseWorld implements ApplicationRunner {
             RequestState state = lifecycle.submit(actor, id).state();
             return new Created(id, added, state);
         });
-        log.info("event=showcase_request name=\"{}\" request={} manager={} state={}", name, created.id().value(),
+        made.add(new Made(name, created.id(), manager));
+        log.info("event=showcase_submitted name=\"{}\" request={} manager={} state={}", name, created.id().value(),
                 manager, created.state());
         require(created.id(), name, created.state(), expected);
         return created;
@@ -234,6 +245,8 @@ class ShowcaseWorld implements ApplicationRunner {
     }
 
     private record Created(RequestId id, List<RequestLineId> lines, RequestState state) {}
+
+    private record Made(String name, RequestId id, String manager) {}
 
     // ---------------------------------------------------------------- signing in
 
