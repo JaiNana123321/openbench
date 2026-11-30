@@ -15,6 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -33,11 +34,27 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *   <li>Paths outside /api are the client's and are open.
  *   <li>Deactivating a Member, granting or revoking a role, and moving a Member to another Team end
  *       the Member's sessions ({@link SessionExpiry}); the next call answers 401 {@code UNAUTHENTICATED}.
+ *   <li>Every response carries {@link #CONTENT_SECURITY_POLICY}, {@code Referrer-Policy: same-origin}, and
+ *       {@link #PERMISSIONS_POLICY}, besides Spring Security's defaults ({@code X-Content-Type-Options},
+ *       {@code X-Frame-Options}, {@code Cache-Control}, and on HTTPS {@code Strict-Transport-Security}).
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 class SecurityConfig {
+
+    /**
+     * Scripts, styles, fonts, and calls only from this origin, and no framing. The Vite build has no
+     * inline script or style element, so neither {@code 'unsafe-inline'} nor a nonce is needed. React's
+     * {@code style} props (the bar widths of the Resource timeline) are set through the CSSOM
+     * ({@code element.style}), which {@code style-src} does not govern, unlike a {@code style}
+     * attribute in markup. The {@code data:} images are the icons Swagger UI draws.
+     */
+    static final String CONTENT_SECURITY_POLICY = "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+            + "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+
+    /** No page of OpenBench uses the camera, the microphone, or the location. */
+    static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, LoginHandler login, SecurityProblems problems,
@@ -71,6 +88,10 @@ class SecurityConfig {
                                         "Your session has ended. Sign in to continue."))))
                 // A 401 answers the call; there is no page to return to after signing in.
                 .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN))
+                        .permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY)))
                 .build();
     }
 
