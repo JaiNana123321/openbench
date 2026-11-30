@@ -632,6 +632,14 @@ public class RequestLifecycleService {
                 notifier.notify(manager, NotificationKind.REQUEST_UPDATE, text, "/requests/" + request.id()));
     }
 
+    /**
+     * The line's number in its Request ({@link LineNumbers}), reading the Request's lines; for a text
+     * whose caller has not loaded them.
+     */
+    private int numberOf(RequestLineRow line) {
+        return LineNumbers.of(lines.findByRequestIdOrderById(line.requestId()), line);
+    }
+
     // ---------------------------------------------------------------- release and the waitlist fill
 
     /**
@@ -663,7 +671,7 @@ public class RequestLifecycleService {
         ledger.refund(new TeamId(request.teamId()), lineId, refund.refund());
         changeLine(request, line, released.nothingLeft() ? RequestLineState.RELEASED : RequestLineState.PARTLY_RELEASED,
                 actor, now, refunds.note(refund, describe(part)));
-        notifyManager(request, "Line " + line.id() + " of Request " + request.id() + " was "
+        notifyManager(request, "Line " + numberOf(line) + " of Request " + request.id() + " was "
                 + (released.nothingLeft() ? "Released" : "partly Released") + "; Refund " + refund.refund() + " credits.");
         log.info("event=line_released request={} line={} team={} refund={} actor={}", request.id(), line.id(),
                 request.teamId(), refund.refund(), actor.memberId().value());
@@ -696,7 +704,7 @@ public class RequestLifecycleService {
         boolean allocated = line.state() == RequestLineState.ALLOCATED
                 || line.state() == RequestLineState.PARTLY_RELEASED;
         if (!allocated || line.allocationClass() == AllocationClass.MATCHED) {
-            throw new RuleViolation("NOT_ALLOCATED", "Line " + line.id() + " is "
+            throw new RuleViolation("NOT_ALLOCATED", "Line " + numberOf(line) + " is "
                     + line.state().name().toLowerCase().replace('_', ' ')
                     + "; only an allocated Exclusive or Metered line can be released.");
         }
@@ -1054,7 +1062,7 @@ public class RequestLifecycleService {
                 || line.state() == RequestLineState.REFUSED;
         if (!open || !EnumSet.of(RequestState.PENDING, RequestState.WAITING, RequestState.ALLOCATED)
                 .contains(request.state())) {
-            throw new RuleViolation("WRONG_STATE", "Line " + line.id() + " is "
+            throw new RuleViolation("WRONG_STATE", "Line " + numberOf(line) + " is "
                     + line.state().name().toLowerCase().replace('_', ' ') + " on a "
                     + request.state().name().toLowerCase() + " Request; it takes no Candidates now.");
         }
@@ -1090,7 +1098,7 @@ public class RequestLifecycleService {
                 .orElseThrow(() -> new NotFoundException(
                         "Line " + lineId.value() + " is not on Request " + request.id() + "."));
         if (line.allocationClass() != AllocationClass.MATCHED || request.submittedAt() == null) {
-            throw new RuleViolation("WRONG_STATE", "Line " + line.id()
+            throw new RuleViolation("WRONG_STATE", "Line " + numberOf(line)
                     + (request.submittedAt() == null ? " is in a Draft; submit the Request first."
                             : " is not a Person line; it has no Shortlist."));
         }
@@ -1186,7 +1194,7 @@ public class RequestLifecycleService {
                     candidate + " approved by " + by + because);
             if (request.state() == RequestState.ALLOCATED) {
                 if (line.state() == RequestLineState.APPROVED) {
-                    allocateOpenLine(request, line, actor, now);
+                    allocateOpenLine(request, rows, line, actor, now);
                 }
             } else if (EnumSet.of(RequestState.PENDING, RequestState.WAITING).contains(request.state())
                     && requiredPersonLinesApproved(rows)) {
@@ -1588,20 +1596,22 @@ public class RequestLifecycleService {
      * evaluated again, then its Loans form and post their Earnings, in this transaction. A Candidate
      * no longer eligible is refused by the system instead, and the line awaits a replacement.
      */
-    private void allocateOpenLine(RequestRow request, RequestLineRow line, Actor actor, Instant now) {
+    private void allocateOpenLine(RequestRow request, List<RequestLineRow> rows, RequestLineRow line, Actor actor,
+            Instant now) {
         LineSnapshot snapshot = snapshot(request, line);
         Evaluation fit = allocatorOf(line).evaluate(snapshot);
         if (!fit.fits()) {
             approvalDriven().refuseIneligible(snapshot, fit.message());
             changeLine(request, line, RequestLineState.AWAITING_APPROVAL, actor, now, fit.reason() + ": "
                     + fit.message() + " Select a replacement.");
-            notifyManager(request, "Line " + line.id() + " of Request " + request.id() + " needs a replacement: "
+            notifyManager(request, "Line " + LineNumbers.of(rows, line) + " of Request " + request.id()
+                    + " needs a replacement: "
                     + fit.message());
             return;
         }
         lockAccounts(null, lendingTeams(List.of(line)));
         List<String> loans = formLoans(request, line, actor, now);
-        notifyManager(request, "Line " + line.id() + " of Request " + request.id() + " has its Loans: "
+        notifyManager(request, "Line " + LineNumbers.of(rows, line) + " of Request " + request.id() + " has its Loans: "
                 + String.join("; ", loans) + ".");
     }
 
@@ -1857,22 +1867,33 @@ public class RequestLifecycleService {
      * Priority line's credits, and commits it if the Request allocates.
      */
     private BumpOutcome bump(RequestRow request, RequestLineRow priorityLine, BumpPlan plan, Actor actor, Instant now) {
+        // Each Bumped line's number in its own Request, from that Request's lines, read once per Request.
+        Map<Long, List<RequestLineRow>> requestLines = new HashMap<>();
+        Map<Long, Integer> numbers = new HashMap<>();
         Map<Long, String> described = new HashMap<>();
         Map<Long, Credits> fullRefunds = new HashMap<>();
         for (BumpPlan.BumpedLine bumped : plan.bumped()) {
-            RequestLineRow row = lines.findById(bumped.line().value()).orElseThrow();
-            described.put(row.id(), describeBumped(row));
+            List<RequestLineRow> siblings = requestLines.computeIfAbsent(bumped.request().value(),
+                    lines::findByRequestIdOrderById);
+            RequestLineRow row = siblings.stream().filter(each -> each.id().equals(bumped.line().value()))
+                    .findFirst().orElseThrow();
+            numbers.put(row.id(), LineNumbers.of(siblings, row));
+            described.put(row.id(), describeBumped(row, numbers.get(row.id())));
             if (!bumped.held()) {
                 fullRefunds.put(row.id(), fullRefund(row));
             }
         }
+        String kind = bumperKind(priorityLine);
+        String by = Character.toUpperCase(kind.charAt(0)) + kind.substring(1) + " " + numberOf(priorityLine)
+                + " of Request " + request.id();
         bumpableOf(priorityLine).orElseThrow().applyBump(plan);
         List<RequestLineRow> freed = new ArrayList<>();
         List<String> named = new ArrayList<>();
         for (BumpPlan.BumpedLine bumped : plan.bumped()) {
-            freed.addAll(settleBumpedLine(request, priorityLine, bumped, described.get(bumped.line().value()),
-                    fullRefunds.get(bumped.line().value()), actor, now));
-            named.add("line " + bumped.line().value() + " of Request " + bumped.request().value());
+            int number = numbers.get(bumped.line().value());
+            freed.addAll(settleBumpedLine(request, priorityLine, by, bumped, number,
+                    described.get(bumped.line().value()), fullRefunds.get(bumped.line().value()), actor, now));
+            named.add("line " + number + " of Request " + bumped.request().value());
         }
         return new BumpOutcome(" Bumped " + String.join(", ", named) + ".", freed);
     }
@@ -1884,10 +1905,12 @@ public class RequestLifecycleService {
      * Required line then waits at the head of its waitlist and its Request is Waiting (an Allocated
      * Request's other lines stay allocated; a Pending Request's other Holds are released), while an
      * Optional line is Dropped and its Request keeps its state. The line's history names the Priority
-     * line, and its Manager is told why ({@code BUMPED}). Returns the lines whose Holds were released.
+     * line ({@code by}, such as "Priority line 2 of Request 3"), and its Manager is told why
+     * ({@code BUMPED}). Every text names the Bumped line by its {@code number} in its Request. Returns
+     * the lines whose Holds were released.
      */
-    private List<RequestLineRow> settleBumpedLine(RequestRow priorityRequest, RequestLineRow priorityLine,
-            BumpPlan.BumpedLine bumped, String described, Credits fullRefund, Actor actor, Instant now) {
+    private List<RequestLineRow> settleBumpedLine(RequestRow priorityRequest, RequestLineRow priorityLine, String by,
+            BumpPlan.BumpedLine bumped, int number, String described, Credits fullRefund, Actor actor, Instant now) {
         RequestRow request = access.lockForSystem(bumped.request());
         RequestLineRow row = lines.findById(bumped.line().value()).orElseThrow();
         String settled;
@@ -1900,8 +1923,6 @@ public class RequestLifecycleService {
             settled = "full Refund of " + fullRefund + " credits";
         }
         String kind = bumperKind(priorityLine);
-        String by = Character.toUpperCase(kind.charAt(0)) + kind.substring(1) + " " + priorityLine.id()
-                + " of Request " + priorityRequest.id();
         changeLine(request, row, RequestLineState.BUMPED, actor, now, "Bumped by " + by + "; " + settled + ".");
 
         List<RequestLineRow> freed = List.of();
@@ -1916,11 +1937,11 @@ public class RequestLifecycleService {
             RequestState from = request.state();
             if (from == RequestState.PENDING) {
                 freed = releaseHolds(request, lines.findByRequestIdOrderById(request.id()), actor, now,
-                        "Hold released: line " + row.id() + " was Bumped by a " + kind + ".");
+                        "Hold released: line " + number + " was Bumped by a " + kind + ".");
             }
             if (from == RequestState.PENDING || from == RequestState.ALLOCATED) {
                 request.moveTo(RequestState.WAITING);
-                record(request, null, from.name(), RequestState.WAITING.name(), actor, now, "Line " + row.id()
+                record(request, null, from.name(), RequestState.WAITING.name(), actor, now, "Line " + number
                         + " was Bumped by a " + kind + " and waits at the head of its waitlist; "
                         + (from == RequestState.PENDING ? "every other Hold was released."
                                 : "the other lines stay allocated."));
@@ -1959,13 +1980,16 @@ public class RequestLifecycleService {
         return refunds.shareOf(row, allocation.allocatedParts(new RequestLineId(row.id())));
     }
 
-    /** A Bumped line for its Manager, such as "Line 12 (Room B, Wed 25 Nov 2026, 10:00 to 12:00)". */
-    private String describeBumped(RequestLineRow row) {
+    /**
+     * A Bumped line for its Manager, by its number in its Request, such as "Line 1 (Room B, Wed 25
+     * Nov 2026, 10:00 to 12:00)".
+     */
+    private String describeBumped(RequestLineRow row, int number) {
         String resources = allocation.resourcesOf(new RequestLineId(row.id())).stream()
                 .map(resource -> inventory.resource(resource).name())
                 .collect(Collectors.joining(", "));
         String weekly = row.recurrence() == null ? "" : ", weekly, " + row.recurrence().occurrences() + " occurrences";
-        return "Line " + row.id() + " (" + (resources.isEmpty() ? "" : resources + ", ")
+        return "Line " + number + " (" + (resources.isEmpty() ? "" : resources + ", ")
                 + refunds.describe(RequestViews.window(row)) + weekly + ")";
     }
 
