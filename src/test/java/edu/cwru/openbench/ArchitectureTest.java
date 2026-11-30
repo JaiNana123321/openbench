@@ -56,7 +56,8 @@ class ArchitectureTest {
      * Requests, Dashboard, Jobs. Within a layer only the module map's one-way dependencies are
      * allowed (Inventory, Settings, and Notifications on Members; Settings on Inventory; Jobs on
      * Requests). {@code common} uses no module; {@code security} loads users from Members; only
-     * {@code config} may wire everything.
+     * {@code config} may wire everything. {@code showcase}, the final demo's world under its own
+     * profile (issue #39), sits above every module, and no module uses it.
      */
     @ArchTest
     static final ArchRule modulesDependOnlyDownward = layeredArchitecture()
@@ -74,6 +75,7 @@ class ArchitectureTest {
             .layer("Requests").definedBy(BASE + "requests..")
             .layer("Dashboard").definedBy(BASE + "dashboard..")
             .layer("Jobs").definedBy(BASE + "jobs..")
+            .layer("Showcase").definedBy(BASE + "showcase..")
             .whereLayer("Common").mayNotAccessAnyLayer()
             .whereLayer("Members").mayOnlyAccessLayers("Common")
             .whereLayer("Inventory").mayOnlyAccessLayers("Members", "Common")
@@ -89,6 +91,9 @@ class ArchitectureTest {
                     "Allocation", "Ledger", "Inventory", "Members", "Settings", "Notifications", "Common")
             .whereLayer("Jobs").mayOnlyAccessLayers(
                     "Requests", "Allocation", "Ledger", "Inventory", "Members", "Settings", "Notifications", "Common")
+            .whereLayer("Showcase").mayOnlyAccessLayers(
+                    "Requests", "Allocation", "Ledger", "Inventory", "Members", "Settings", "Notifications", "Common")
+            .whereLayer("Showcase").mayNotBeAccessedByAnyLayer()
             .whereLayer("Security").mayOnlyAccessLayers("Members", "Common")
             .whereLayer("Security").mayOnlyBeAccessedByLayers("Config")
             .whereLayer("Config").mayNotBeAccessedByAnyLayer();
