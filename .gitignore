@@ -22,3 +22,6 @@ demo-2-reports/
 
 # macOS
 .DS_Store
+
+# Raw output of perf/run.sh: the generator fixture, k6 summaries, application logs
+perf/results/raw/
