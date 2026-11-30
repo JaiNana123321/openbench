@@ -98,6 +98,8 @@ class ReleaseRulesTest extends ReleaseTest {
         release(alice, room1[0], room1[1], "{}").andExpect(status().isBadRequest());
         release(alice, room1[0], room1[1], "{\"kind\": \"EARLIER_END\"}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        release(alice, room1[0], room1[1], "{\"kind\": \"OCCURRENCES\", \"occurrences\": [null]}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         release(alice, room1[0], room1[1], "{\"kind\": \"FEWER_UNITS\", \"newUnits\": 1}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         release(alice, gpus[0], gpus[1], "{\"kind\": \"FEWER_UNITS\", \"newUnits\": 4}")

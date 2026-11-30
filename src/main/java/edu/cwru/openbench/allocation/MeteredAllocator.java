@@ -251,8 +251,8 @@ class MeteredAllocator implements Allocator, Waitlistable, Bumpable {
         LineSnapshot line = plan.priorityLine();
         checkClass(line);
         if (!planBump(line).equals(Optional.of(plan))) {
-            throw new RuleViolation(INSIDE_BUMP_CUTOFF, "The Bump planned for line " + line.lineId().value()
-                    + " no longer holds: a line it would Bump is now inside the bump cutoff or has changed.");
+            throw new RuleViolation(INSIDE_BUMP_CUTOFF, "The planned Bump no longer holds: a line it would Bump"
+                    + " is now inside the bump cutoff or has changed.");
         }
         if (!rowsOf(line, RowState.LIVE).isEmpty()) {
             throw new IllegalStateException("Line " + line.lineId().value() + " is already held or allocated.");

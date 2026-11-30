@@ -208,7 +208,7 @@ class ReleaseCasesTest extends ReleaseTest {
         // 1. Release A1's line in whole: Released, with its Refund.
         releaseWhole(alice, a1[0], a1[1]).andExpect(status().isOk()).andExpect(jsonPath("$.refund.refund").value(22.50));
         assertThat(noticesOf(alice, a1[0])).last().asString()
-                .isEqualTo("REQUEST_UPDATE: Line " + a1[1] + " of Request " + a1[0] + " was Released; Refund 22.50 credits.");
+                .isEqualTo("REQUEST_UPDATE: Line 1 of Request " + a1[0] + " was Released; Refund 22.50 credits.");
 
         // 2. B1 still Waiting at position 1 (12:00-13:00 is O1's); O2 Allocated on Room A for 10:00-11:00.
         detail(as(bob), b1[0])

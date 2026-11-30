@@ -168,7 +168,7 @@ class RequestsController {
      * The kind is explicit, so an empty body never releases a whole line by mistake. Fields that the
      * kind does not use are ignored.
      */
-    record Release(@NotNull Kind kind, Instant newEnd, Integer newUnits, List<Instant> occurrences) {
+    record Release(@NotNull Kind kind, Instant newEnd, Integer newUnits, List<@NotNull Instant> occurrences) {
 
         enum Kind { WHOLE, EARLIER_END, OCCURRENCES, FEWER_UNITS }
 
@@ -210,7 +210,7 @@ class RequestsController {
     }
 
     /** The body of POST .../candidates: {@code {"members": [12]}}, the Members selected from the Shortlist. */
-    record Candidates(@NotNull List<MemberId> members) {}
+    record Candidates(@NotNull List<@NotNull MemberId> members) {}
 
     @PostMapping("/{id}/reopen")
     Request reopen(Actor actor, @PathVariable RequestId id) {

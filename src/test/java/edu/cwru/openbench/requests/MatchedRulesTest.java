@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -141,6 +142,29 @@ class MatchedRulesTest extends MatchedWorldTest {
                 .andExpect(status().isOk());
         refused(select(as(alice), a1, m1, world.dave().id()), 422, "NOT_A_CANDIDATE");
         select(as(bob), a1, m1, world.dave().id()).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("#42: a null in a list of ids is VALIDATION_FAILED: Candidates, and a Person line's skills when added or edited")
+    void refusesNullIdsInLists() throws Exception {
+        LocalDate d = dayD();
+        long a1 = createDraft(as(alice));
+        long m1 = personLine(as(alice), a1, 1, d, d.plusDays(1), statistics);
+
+        refused(postRaw(a1, "\"skills\": [null]", d), 400, "VALIDATION_FAILED");
+        refused(postRaw(a1, "\"skills\": [" + statistics + ", null]", d), 400, "VALIDATION_FAILED");
+        refused(mvc.perform(put("/api/requests/{id}/lines/{line}", a1, m1).with(as(alice))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"quantity\": 1, \"start\": \"" + midnight(d) + "\", \"end\": \"" + midnight(d.plusDays(2))
+                        + "\", \"skills\": [null]}")), 400, "VALIDATION_FAILED");
+
+        submit(as(alice), a1).andExpect(jsonPath("$.state").value("PENDING"));
+        refused(mvc.perform(post("/api/requests/{id}/lines/{line}/candidates", a1, m1).with(as(alice))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"members\": [null]}")), 400, "VALIDATION_FAILED");
+        refused(mvc.perform(post("/api/requests/{id}/lines/{line}/candidates", a1, m1).with(as(alice))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"members\": null}")), 400, "VALIDATION_FAILED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM candidate WHERE line_id = ?", Integer.class, m1)).isZero();
+        refused(mvc.perform(get("/api/requests/lines").param("ids", m1 + ",,").with(as(alice))), 400, "VALIDATION_FAILED");
     }
 
     @Test

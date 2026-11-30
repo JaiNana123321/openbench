@@ -92,7 +92,7 @@ class TierCasesTest extends TierWorldTest {
                 .andExpect(jsonPath("$.lines[0].line.tierName").value("Express"))
                 .andExpect(jsonPath("$.lines[0].line.quote").value(90.00))
                 .andExpect(jsonPath("$.history[?(@.line == " + l1 + " && @.toState == 'ALLOCATED')].note")
-                        .value(hasItem(containsString("Bumped line " + o1[1] + " of Request " + o1[0]))));
+                        .value(hasItem(containsString("Bumped line 1 of Request " + o1[0]))));
 
         // 2. As oscar, open O1 and the Statement: O1's line is Bumped, first on the GPU waitlist, with a
         // notification, and a Refund of 240.00, the full Charge.
@@ -107,7 +107,7 @@ class TierCasesTest extends TierWorldTest {
                         .value(hasItem(containsString("full Refund of 240.00 credits"))));
         assertThat(waitlistEntryOf(o1[1])).containsExactly("true/false");
         assertThat(noticesOf(world.oscar().id(), "BUMPED")).singleElement().asString()
-                .contains("Line " + o1[1], "of Request " + o1[0], "Bumped by a higher-tier line",
+                .contains("Line 1 (", "of Request " + o1[0], "Bumped by a higher-tier line",
                         "Full Refund of 240.00", "position 1 on the waitlist");
         statement(oscar, operations)
                 .andExpect(status().isOk())

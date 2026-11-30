@@ -493,7 +493,7 @@ public class LedgerService {
         BigDecimal charged = charge == null ? BigDecimal.ZERO : charge.amount();
         BigDecimal refunded = refundedBefore.add(amount.amount());
         if (refunded.compareTo(charged) > 0) {
-            throw new RuleViolation("REFUND_EXCEEDS_CHARGE", "Line " + line.value() + " was charged "
+            throw new RuleViolation("REFUND_EXCEEDS_CHARGE", "The line was charged "
                     + new Credits(charged) + " credits and has had " + new Credits(refundedBefore)
                     + " refunded; a Refund of " + amount + " would exceed its Charge.");
         }
