@@ -10,7 +10,7 @@ On 2026-11-16 everything was updated from commit `7efcf2c`, all of it pending re
 
 On 2026-11-17 the design and the test cases were updated from commit `654f842` of `swe_csds393`, pushed there and still pending review. Design 1.2 (full edition) adds the withdraw rule of #27, how lines of one Request competing for the same capacity are held, and idle capacity for the Period to date in `TypeUtilization`. The test cases (still 0.4) name the build at `3010cb7`, where `dsh-utilization` runs in full and 89 cases pass in full. The short editions are unchanged.
 
-On 2026-11-30 everything was updated from commit `2228390` of `swe_csds393` to the final build, carrying in the differences logged on issue #17. All three documents are updated in both editions:
+On 2026-11-30 everything was updated from commit `2d0c457` of `swe_csds393` to the final build, carrying in the differences logged on issue #17. All three documents are updated in both editions:
 
 - **SRS 0.6:**
   - adds the requirement on the sign-in limit, `SE-signin` (printed SE-5 in the short edition, SE-7 in the full);
@@ -20,7 +20,7 @@ On 2026-11-30 everything was updated from commit `2228390` of `swe_csds393` to t
   - marks what is designed but not built;
   - brings the short edition, last changed at 1.1, up to date.
 - **Test cases 0.5:**
-  - name the build at `77b7f62`;
+  - name the build at `f36aa12`, where all 92 cases are automated (90 in full, 2 in part);
   - add `adm-signin-limit` (TC-ADM-07), for 92 cases.
 
 They are the specification this code implements. Change a requirement, a design decision, or a term in `swe_csds393` first, then copy the changed file here; do not edit the copies in place.
