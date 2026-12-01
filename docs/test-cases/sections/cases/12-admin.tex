@@ -1,10 +1,12 @@
 \subsection{Administration}\label{cases:admin}
 \tcarea{ADM}
-These cases establish that the Administrator manages Members, Teams, skills, and roles but no policy; that sign-in and roles are enforced by the server; and that the Capacity Planner sets every policy value as data, with each change recorded and affecting only what the requirement says it affects.
+These cases establish that the Administrator manages Members, Teams, skills, and roles but no policy; that sign-in and roles are enforced by the server; that the Capacity Planner sets every policy value as data, with each change recorded and affecting only what the requirement says it affects; and that repeated failed sign-ins make a username wait before it may try again.
 
 % Requirements of this feature in the SRS short edition (cover each with at least one test case):
 %   Admin.Member.Create
 %   Planner.Settings
+% and the one requirement of SRS Section 6 in scope (Introduction, Scope; the Makefile's SECTION6):
+%   SE-signin
 
 \begin{testcase}{adm-member}{Create a Member who can sign in; a deactivated Member cannot}{Admin.Member.Create, Matched.Shortlist.Build}
 \tcfield{Actor}{\code{carol} (Administrator); the new Member and \code{alice} where named}
@@ -63,7 +65,7 @@ These cases establish that the Administrator manages Members, Teams, skills, and
 \tcstep{Repeat step 1 without the CSRF header.}{No \code{X-XSRF-TOKEN}}{\code{CSRF\_REJECTED}.}
 \tcstep{Sign out and call \path{/api/me}.}{None}{\code{UNAUTHENTICATED}.}
 \tcfield{Pass criteria}{Nothing was created.}
-\tcfield{Automated by}{\code{RolesServerTest}: ``adm-roles-server: roles are enforced by the server, not only by the client''; \code{InventorySecurityTest}: ``SE-roles: a write without its role is refused with 403 FORBIDDEN and changes nothing'' (in part)}
+\tcfield{Automated by}{\code{RolesServerTest}: ``adm-roles-server: roles are enforced by the server, not only by the client''; \code{InventorySecurityTest}: ``SE-roles: a write without its role is refused with 403 FORBIDDEN and changes nothing'' (in part); \code{SessionTest} (all 5 tests, in part); \code{MembersControllerTest} (all 2 tests, in part)}
 \end{testcase}
 
 \begin{testcase}{adm-planner-settings}{The Capacity Planner sets each policy value as data, and each change is recorded}{Planner.Settings, Admin.Member.Create}
@@ -92,5 +94,22 @@ These cases establish that the Administrator manages Members, Teams, skills, and
 \tcstep{Change Platform's planned Grant, first for the current Period, then from the next Period.}{6000.00}{For the current Period: refused with \code{PERIOD\_STARTED}. From the next Period: saved; the current Period's posted Grant of 5000.00 is unchanged (a mid-Period Grant would be needed to add credits now).}
 \tcstep{Change the Unit Price of Meeting room to 20.00 and open A2.}{20.00}{A2's Quote is 60.00; A1's locked Quote is still 30.00.}
 \tcfield{Pass criteria}{No posted Transaction or locked Quote changed.}
-\tcfield{Automated by}{\code{SettingsCasesTest}: ``adm-settings-effect: a changed Refund Schedule, Grant plan, and Unit Price affect only what comes after; no posted Transaction or locked Quote changes''}
+\tcfield{Automated by}{\code{RequestLifecycleTest} (all 16 tests, in part); \code{SettingsCasesTest}: ``adm-settings-effect: a changed Refund Schedule, Grant plan, and Unit Price affect only what comes after; no posted Transaction or locked Quote changes''}
+\end{testcase}
+
+\begin{testcase}{adm-signin-limit}{After five failed sign-ins a username waits before it may try again}{SE-signin}
+\tcfield{Actor}{\code{ben} (Member) at the sign-in page; \code{rita} where named}
+\tcfield{Priority}{High}
+\tcfield{Preconditions}{Test world. No failed sign-in for \code{ben} or \code{rita} since the application started (a restart clears the counts). Every step signs in from one machine, whose address has a limit of 20 failures.}
+\tcfield{Test data}{Passwords \code{wrong} and \code{demo}. After 5 failures of a username within 15 minutes, a wait of 30 seconds from the last failure, doubled for each further failure up to 15 minutes.}
+\tcsteps
+\tcstep{Sign in as \code{ben} with a wrong password five times.}{\code{ben} / \code{wrong}, five times}{Each is refused with \code{BAD\_CREDENTIALS}.}
+\tcstep{At once, sign in as \code{ben} with a wrong password again.}{\code{ben} / \code{wrong}}{Refused with \code{SIGN\_IN\_THROTTLED}; the message says to try again in 30 seconds, counted from the fifth failure (a second or two less if time has passed). Through the API: HTTP 429 with \code{Retry-After} in seconds. The attempt does not count as a failure.}
+\tcstep{Before the wait ends, sign in as \code{ben} with the correct password.}{\code{ben} / \code{demo}}{Refused with \code{SIGN\_IN\_THROTTLED} and the wait left: the password is not checked while Ben waits. The application's log records the attempt with outcome \code{THROTTLED}.}
+\tcstep{As \code{rita}, sign in, then sign out.}{\code{rita} / \code{demo}}{Signed in: Ben's failures do not make another username wait.}
+\tcstep{[clock] 30 seconds after the fifth failure, sign in as \code{ben} with a wrong password, then at once with the correct one.}{\code{ben} / \code{wrong}, then \code{ben} / \code{demo}}{The wrong password is refused with \code{BAD\_CREDENTIALS} (the sixth failure). The correct one is refused with \code{SIGN\_IN\_THROTTLED} and a wait of 60 seconds: the wait has doubled.}
+\tcstep{[clock] 60 seconds after the sixth failure, sign in as \code{ben} with the correct password, then sign out.}{\code{ben} / \code{demo}}{Signed in.}
+\tcstep{Sign in as \code{ben} with a wrong password four times, then with the correct one.}{\code{ben} / \code{wrong}, four times, then \code{ben} / \code{demo}}{Each wrong password is refused with \code{BAD\_CREDENTIALS}, never \code{SIGN\_IN\_THROTTLED}, and the correct one signs in: the sign-in of step~6 cleared Ben's count.}
+\tcfield{Pass criteria}{No sign-in for Ben succeeded while he was waiting, each wait was the one stated, and Rita was never refused.}
+\tcfield{Automated by}{\code{SignInThrottleTest}: ``refusesTheSixthAttemptAfterFiveFailures()'', ``refusesACorrectPasswordDuringTheBackoffAndLogsIt(CapturedOutput)'', ``doublesTheBackoffForEachFurtherFailure()'', ``clearsTheCountAfterASuccess()'', ``leavesOtherUsernamesAlone()''}
 \end{testcase}

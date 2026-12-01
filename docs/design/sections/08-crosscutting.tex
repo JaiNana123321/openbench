@@ -76,14 +76,14 @@ Request to Pending, Waiting, or Refused & requesting Manager & ``Request 42 is W
 Approval request & Candidate's Manager & ``Team $\langle$T$\rangle$ asks to borrow $\langle$Person$\rangle$ Oct 12 to 23, for an Earning of 1000 credits. Decide by Oct 8, 17:00.'' & \code{select} (\req{Matched.Approve.Route}) \\
 Candidate selected & the Candidate & ``You are proposed for a Loan to Team $\langle$T$\rangle$, Oct 12 to 23. Your Manager decides.'' & \code{select} (\req{Matched.Loan.Form}) \\
 Approval refused & requesting Manager & ``$\langle$Manager$\rangle$ refused $\langle$Person$\rangle$ for line 1: $\langle$reason$\rangle$. Select a replacement.'' & \code{decideApproval} (\req{Matched.Refuse.Replace}) \\
-Loan formed & the Person; lending Manager & ``You are on Loan to Team $\langle$T$\rangle$ from Oct 12 to 23.'' / ``Earning of 1000 credits posted for $\langle$Person$\rangle$.'' & \code{allocate} (\req{Matched.Loan.Form}) \\
+Loan formed & the Person; lending Manager & ``You are on Loan to Team $\langle$T$\rangle$ from Oct 12 to 23.'' / ``Earning of 1000 credits posted for $\langle$Person$\rangle$.'' The lending Manager's Earning notice is \notinrelease; the Earning shows on the Statement. & \code{allocate} (\req{Matched.Loan.Form}) \\
 Objection Window lapsed & each Capacity Planner; requesting Manager & ``Request 42 is escalated: 1 approval is outstanding past the Objection Window.'' & \code{onWindowLapse} (\req{Matched.Escalate}) \\
 Escalated approval decided & the lending Manager it was addressed to & ``$\langle$Planner$\rangle$, the Capacity Planner, approved lending $\langle$Person$\rangle$ for Request 42 on your behalf.'' & \code{decideApproval} (\req{Matched.Escalate}) \\
 Loan ended early & the Person; lending Manager & ``Your Loan to Team $\langle$T$\rangle$ now ends on Oct 20.'' / ``An Earning correction of $-400$ credits leaves 600 for it.'' & \code{endLoanEarly} (\req{Release.Loan.End}) \\
 Line Bumped & Bumped line's Manager & ``Line 2 ($\langle$Resource$\rangle$, Oct 14, 09:00 to 12:00) was Bumped by a Priority line. Full Refund of 270 credits; first on the Waitlist.'' & after \code{applyBump}, Priority or tier (\req{Exclusive.Bump.Effect}, \req{Metered.Tier.Bump}) \\
 Waitlist fill & waiting Request's Manager & ``Freed capacity filled line 2. Request 42 is Allocated.'' & \code{onCapacityFreed} (\req{Exclusive.Waitlist.Join}); a waiting line whose start passes leaves the Waitlist without a notice \\
 Suggestion accepted or declined & the Member who made it & ``Your Suggestion ($\langle$type$\rangle$, Oct 12 to 16) was declined: $\langle$reason$\rangle$.'' & \code{SuggestionService} (\req{Suggest.Accept.Existing}) \\
-Period rollover, mid-Period Grant & each Manager (a Team without one gets none) & ``Period $\langle$P$\rangle$ began: Grant of 5000 credits. 320 granted credits expired.'' & \code{rollover}, \code{postGrant} (\req{Ledger.Grant.Period}) \\
+Period rollover, mid-Period Grant & each Manager (a Team without one gets none) & ``Period $\langle$P$\rangle$ began: Grant of 5000 credits. 320 granted credits expired.'' The mid-Period Grant notice is \notinrelease; the Grant shows on the Statement. & \code{rollover}, \code{postGrant} (\req{Ledger.Grant.Period}) \\
 \end{longtable}
 }
 
@@ -124,13 +124,20 @@ Deployment configuration comes from environment variables through Spring Boot's 
 \bottomrule
 \endlastfoot
 \code{SPRING\_DATASOURCE\_URL} & JDBC URL of the PostgreSQL~16 database & \path{jdbc:postgresql://db:5432/openbench} \\
-\code{SPRING\_DATASOURCE\_USERNAME}, \code{SPRING\_DATASOURCE\_PASSWORD} & the application's database role (INSERT and SELECT only on \code{transaction}) & required \\
+\code{SPRING\_DATASOURCE\_USERNAME}, \code{SPRING\_DATASOURCE\_PASSWORD} & the application's database role (INSERT and SELECT only on \code{transaction}); \code{prod} sets the user \code{openbench\_app} & required \\
+\code{SPRING\_FLYWAY\_USER}, \code{SPRING\_FLYWAY\_PASSWORD} & under \code{prod}, the schema owner, which alone runs the migrations & required under \code{prod} \\
+\code{SPRING\_PROFILES\_ACTIVE} & the Spring profiles: \code{demo} adds the demo world's seed data and the quick sign-in (Section~\ref{sec:api}); \code{showcase}, only with \code{demo}, creates the final demonstration's history through the application services at start-up (package \code{showcase}, on which no module depends); \code{prod} serves HTTPS only and connects as \code{openbench\_app}; \code{proxy}, used as \code{prod,proxy}, serves plain HTTP behind nginx (Section~\ref{sec:arch}) & none (development); \code{prod} or \code{prod,proxy} in production \\
+\code{OPENBENCH\_TLS\_KEYSTORE}, \code{OPENBENCH\_TLS\_KEYSTORE\_PASSWORD} & under \code{prod} alone, the PKCS12 keystore with the server's key and certificate, and its password & \path{file:/etc/openbench/tls.p12}; required under \code{prod} \\
+\code{OPENBENCH\_TRUSTED\_PROXIES} & under \code{proxy}, a Java regular expression matching only the reverse proxy's addresses, Tomcat's internal proxies; there is no default range, and a blank or malformed value stops the start, naming the variable (\code{config.ProxyProfileCheck}) & \code{172\textbackslash.30\textbackslash.0\textbackslash.4}; required under \code{proxy} \\
 \code{SERVER\_SERVLET\_SESSION\_TIMEOUT} & idle session expiry & \code{12h} \\
 \code{OPENBENCH\_ZONE} & the company time zone, an IANA id & \code{America/New\_York} \\
 \code{OPENBENCH\_JOBS\_ENABLED} & run the scheduled jobs and the rollover catch-up at start-up; the tests turn them off & \code{true} \\
-\code{OPENBENCH\_INITIAL\_ADMIN\_USERNAME}, \code{OPENBENCH\_INITIAL\_ADMIN\_PASSWORD} & the first Administrator, created only while no Member exists & unset after the first start \\
+\code{OPENBENCH\_INITIAL\_ADMIN\_USERNAME}, \code{OPENBENCH\_INITIAL\_ADMIN\_PASSWORD} & the first Administrator, set both or neither (Section~\ref{mod:members}): created with its Team at start-up only while no Member, not even an inactive one, exists; a half-set or invalid configuration stops the start, naming the variable; later starts ignore the variables with a warning & unset; set for the first start only \\
+\code{OPENBENCH\_INITIAL\_ADMIN\_TEAM}, \code{\_NAME}, \code{\_EMAIL} & the first Administrator's Team, name, and email; all bound as \code{openbench.initial-admin.*} & \code{Administration}, \code{Administrator}, \code{<username>@localhost} \\
 \end{longtable}
 }
+
+Five properties under \code{openbench.sign-in-throttle} set the sign-in limit (\req{SE-signin}, Section~\ref{sec:api}). They ship in the jar and, like any Spring property, can be overridden from the environment: \code{username-failures} (5) and \code{address-failures} (20), the failures within the window after which a username or a remote address must wait; \code{window} (\code{15m}), the sliding window; \code{first-backoff} (\code{30s}), the first wait, doubled with each further failure up to \code{longest-backoff} (\code{15m}).
 
 \textbf{Time.} Time is read only from one injected \code{java.time.Clock} bean set to the company zone, never from the no-argument \code{now()} methods, which an ArchUnit rule forbids; tests swap in a clock they move by hand to lapse an Objection Window or cross a Period boundary. All windows, Price Bands, and Periods are in the one company time zone (\req{LI-company}). Instants are stored as \code{timestamptz}, and the zone is applied wherever the calendar matters: the weekday and hour for Price Bands, the Monday-to-Friday days of a Loan, the midnight that starts a Period, the bump cutoff, the rollover job's \code{cron}, and the API's offsets. The JVM default zone and the database session's \code{TimeZone} are the same zone, so dates convert alike in Java and SQL. Pricing and the hourly check step through real hours as instants, so a daylight-saving day's 23 or 25 hours are each counted once.
 
@@ -166,13 +173,8 @@ Every Release~1 functional requirement also has at least one integration test on
 
 \subsection{Logging}
 
-The server writes one JSON object per line to standard output (Spring Boot structured logging), which Docker keeps. A servlet filter gives every HTTP request a correlation id, or takes the one nginx sent in \code{X-Request-Id}, puts it in the logging context, and returns it in the \code{X-Request-Id} response header, so a Manager reporting an error can cite it; every job run gets its own.
+The server logs to standard output in Spring Boot's default plain-text console format, which Docker keeps. Event lines carry their fields as \code{key=value} pairs after \code{event=}, such as \code{event=request\_allocated request=42 team=3 from=PENDING lines=3 loans=1 actor=17}, so they can be searched without a parser. One JSON object per line (structured logging) and a correlation id per HTTP request, taken from or returned in \code{X-Request-Id}, are \notinrelease.
 
-\code{RequestLifecycleService.record} writes one INFO line per state transition next to the \code{request\_event} row, with Request id, line id, from-state, to-state, actor id or \code{system}, and the correlation id. There is also one line per Transaction posted, setting change, authentication attempt (username, remote address, outcome), and job run (job, items processed, duration); ERROR with the stack trace for every 500 and exclusion-constraint violation; WARN for every 503.
+\code{RequestLifecycleService} writes one INFO line per outcome, not per \code{request\_event} row: a submission, an allocation, a Request sent to Waiting or Refused, a withdrawal, a lapsed window, an approval decision, a Candidate selection, a Release, a Bump, a waitlist fill or expiry, and an early Loan end, each with the Request id and most with the actor id, or \code{system} for a job. There is also one INFO line per Transaction posted and per Team closed at rollover, per setting change (key, old and new value, actor), per notification (id, recipient id, kind), per authentication attempt (username, remote address, and outcome, \code{THROTTLED} for an attempt the sign-in limit refused), per retry after a deadlock or lock timeout, and per job run (job and counts). ERROR with the stack trace marks every 500, every exclusion-constraint violation, and every failed job step; WARN with the stack trace marks every 503.
 
-\begin{lstlisting}
-{"@timestamp":"2026-10-12T09:14:03.512-04:00","level":"INFO","correlationId":"7f3c2a9e",
- "event":"transition","request":42,"line":null,"from":"PENDING","to":"ALLOCATED","actor":17}
-\end{lstlisting}
-
-Logs carry no personal data beyond ids (\req{SE-data}): Member, Team, Request, and Resource ids, never names, email addresses, skills, availability, notes, reasons, or request bodies. The username appears only in authentication lines, where it is the identifier being checked; a password never appears.
+Logs name Members, Teams, Requests, lines, and Resources by id, never by name, email address, skills, or availability, and never carry a request body or a password (\req{SE-data}). Two lines carry text: a sign-in line has the username as typed, cut to 64 characters and stripped of control characters so it cannot forge a log line, and the line of a Request sent to Waiting at allocation has the refusal reason, which may name the Person who is no longer eligible.

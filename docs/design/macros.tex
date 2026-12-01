@@ -35,10 +35,10 @@
 \usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
 
 % ---- Document metadata -------------------------------------------------------
-\newcommand{\SRSversion}{0.5}
-\newcommand{\SDDversion}{1.2}
-\newcommand{\SDDdate}{2026-11-17}
-\newcommand{\SRSdate}{2026-11-16}      % date of this version
+\newcommand{\SRSversion}{0.6}
+\newcommand{\SDDversion}{1.3}
+\newcommand{\SDDdate}{2026-11-30}
+\newcommand{\SRSdate}{2026-11-30}      % date of this version
 \newcommand{\SRScreated}{2026-09-19}   % date of version 0.1 (use case creation date)
 \newcommand{\SRSproduct}{OpenBench}
 
@@ -143,6 +143,7 @@
 \newcommand{\brgroup}[1]{\par\medskip\noindent\textbf{#1}\par\nobreak\smallskip}   % heading for a group of business rules
 \newcommand{\term}[1]{\emph{#1}}                 % first use of a glossary term in a section
 \newcommand{\stretchtag}{\textcolor{black!60}{[Stretch]}}
+\newcommand{\notinrelease}{\textcolor{black!60}{[Not~in Release~1]}}   % designed or required, not built in Release 1; never inside \fr[...]
 \newcommand{\figref}[1]{Figure~\ref{#1}}
 
 
@@ -162,7 +163,7 @@
 \reqmap{SI-db}{SI-1}\reqmap{SI-api}{SI-2}
 \reqmap{CI-https}{CI-1}\reqmap{CI-inapp}{CI-2}
 \reqmap{PE-scale}{PE-1}\reqmap{PE-page}{PE-2}\reqmap{PE-shortlist}{PE-3}\reqmap{PE-jobs}{PE-4}
-\reqmap{SE-roles}{SE-1}\reqmap{SE-password}{SE-2}\reqmap{SE-data}{SE-3}\reqmap{SE-visibility}{SE-4}
+\reqmap{SE-roles}{SE-1}\reqmap{SE-password}{SE-2}\reqmap{SE-data}{SE-3}\reqmap{SE-visibility}{SE-4}\reqmap{SE-signin}{SE-5}
 \reqmap{QA-correct}{QA-1}\reqmap{QA-atomic}{QA-2}\reqmap{QA-audit}{QA-3}\reqmap{QA-available}{QA-4}\reqmap{QA-usable}{QA-5}\reqmap{QA-extensible}{QA-6}\reqmap{QA-retention}{QA-7}
 \reqmap{UD-guide}{UD-1}\reqmap{UD-admin}{UD-2}\reqmap{UD-help}{UD-3}
 \reqmap{AS-planner}{AS-1}\reqmap{AS-inventory}{AS-2}\reqmap{AS-honest}{AS-3}\reqmap{AS-calendar}{AS-4}

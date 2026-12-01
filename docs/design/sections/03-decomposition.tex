@@ -58,7 +58,7 @@ Every responsibility has exactly one owning module, the one that holds its data 
 \rid{24} & Keep every Capacity Planner setting as data, applied to future Quotes and events, with a change log & \req{Planner.Settings}, \req{Admin.Member.Create} & \module{Settings} & \module{Inventory}, \module{Members} \\
 \addlinespace
 \multicolumn{5}{@{}l}{\itshape Crosscutting}\\
-\rid{25} & Authenticate Members by username and password; enforce roles on every action, from the client or the API alike & \req{Admin.Member.Create}, \req{SE-roles}, \req{SE-password}, \req{CO-auth}, \req{CO-api} & \code{security}, \module{Members} & every module \\
+\rid{25} & Authenticate Members by username and password; enforce roles on every action, from the client or the API alike & \req{Admin.Member.Create}, \req{SE-roles}, \req{SE-password}, \req{SE-signin}, \req{CO-auth}, \req{CO-api} & \code{security}, \module{Members} & every module \\
 \rid{26} & Scope every read to the caller's own record, Team, owned Resources, or role & \req{SE-visibility}, \req{Profile.Availability}, \req{Ledger.Account}, \req{Dashboard.Credits} & every module & \code{security} \\
 \rid{27} & Record actor, change, and time for every Request and line state change and every setting change & \req{Lifecycle.States}, \req{Exclusive.Bump.Effect}, \req{QA-audit}, \req{QA-retention} & \module{Requests}, \module{Settings} & \module{Ledger} \\
 \rid{28} & Run timed work: lapse Objection Windows, expire waiting lines, roll Periods over, from one injected \code{Clock} & \req{Lifecycle.Window.Start}, \req{Ledger.Grant.Period}, \req{PE-jobs}, \req{CO-jobs} & \module{Jobs} & \module{Requests}, \module{Ledger}, \module{Settings} \\

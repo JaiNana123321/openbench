@@ -9,13 +9,22 @@ The design covers every Release~1 requirement of the SRS: the 41 functional requ
 
 \subsection{Requirements Baseline and Changes}
 
-The baseline is the \SRSproduct{} Software Requirements Specification, version~\SRSversion{} of \SRSdate{}. Identifiers are those of its short edition: 41 Release~1 and 6 Stretch functional requirements in dot notation (for example \req{Lifecycle.Hold.Place}), twelve use cases UC-1 to UC-12, and the CO, UI, SI, CI, PE, SE, QA, UD, AS, and DE identifiers. The full edition uses the same functional identifiers. Version~\SRSversion{} differs from version~0.2, the edition that was graded, by the six requirements changes below. Each is recorded in the revision history of the SRS.
+The baseline is the \SRSproduct{} Software Requirements Specification, version~\SRSversion{} of \SRSdate{}. Identifiers are those of its short edition: 41 Release~1 and 6 Stretch functional requirements in dot notation (for example \req{Lifecycle.Hold.Place}), twelve use cases UC-1 to UC-12, and the CO, UI, SI, CI, PE, SE, QA, UD, AS, and DE identifiers. The full edition uses the same functional identifiers. Version~\SRSversion{} differs from version~0.2, the edition that was graded, by the seven requirements changes below. Each is recorded in the revision history of the SRS.
 
 {\small\renewcommand{\arraystretch}{1.1}
-\begin{tabularx}{\textwidth}{@{}L{2.3cm}YYL{3.4cm}@{}}
+\begin{longtable}{@{}L{2.3cm}L{\dimexpr(\textwidth-5.7cm-6\tabcolsep)/2\relax}L{\dimexpr(\textwidth-5.7cm-6\tabcolsep)/2\relax}L{3.4cm}@{}}
 \toprule
 \textbf{Change} & \textbf{What changed} & \textbf{Why} & \textbf{Where it lands} \\
 \midrule
+\endfirsthead
+\multicolumn{4}{@{}l}{\small\itshape Requirements changes (continued)}\\ \toprule
+\textbf{Change} & \textbf{What changed} & \textbf{Why} & \textbf{Where it lands} \\
+\midrule
+\endhead
+\midrule \multicolumn{4}{@{}r}{\small\itshape continues on next page}\\
+\endfoot
+\bottomrule
+\endlastfoot
 \rc{1} One Loan at a time &
 A Member with a Loan overlapping any day of a Matched line's window is not a Candidate for that line. The Shortlist is ordered by fewest person-days lent in the current Period, ties by name. A Loan that ends early frees the Person from the day after its new last day (\req{Profile.Availability}, \req{Matched.Shortlist.Build}). &
 Grader feedback. Version~0.2 kept such Members on the Shortlist and only ranked them by overlapping Loans, which left open whether a Person could be lent twice at once. A Person is lent whole, so an overlap now removes eligibility. Because no Candidate then has an overlapping Loan, the order uses person-days lent instead, which still spreads Loans across Members. &
@@ -45,8 +54,12 @@ Version~0.3 measured it to the released part's own start, which never lies in th
 Version~0.5 states rules the build had to settle: a weekly recurrence is the window repeated for 2 to 52 weeks in all (\req{Draft.Line.Exclusive}, \req{Draft.Line.Validate}); the lines ahead of a waiting line are those of its type whose windows overlap its own (\req{Exclusive.Waitlist.View}); Managers are told of a rollover, and the Person of an early Loan end (\req{Ledger.Grant.Period}, \req{Release.Loan.End}); a Waiting Request that still has an allocated line after a Bump is withdrawn only after that line is Released (\req{Draft.Withdraw}); and the Stretch rules: tiers rank by premium, the demand surcharge is $1 + \textit{rate} \times$ the peak hourly fill on the whole line, and usage is recorded by an owner of any Resource of the type once the Period ends. &
 Version~0.4 was silent or loose on each point, and the code had to choose. &
 \code{LineRules}, \code{Waitlist}, \code{MeteredAllocator}, \code{Pricing}, \code{UsageService} (Section~\ref{sec:modules}); notifications (Section~\ref{sec:cross}). \\
-\bottomrule
-\end{tabularx}
+\addlinespace
+\rc{7} Sign-in limit; what Release~1 leaves out &
+Version~0.6 adds \req{SE-signin}: repeated failed sign-ins for one username or from one address must wait before the next attempt. It also keeps the requirements the final build does not meet and marks them, or the part of them left out, \notinrelease. &
+The build added the limit against password guessing, and the SRS now states it. Marking the unbuilt parts keeps the requirements and tells the reader what Release~1 delivers. &
+\code{security} (Section~\ref{sec:api}); the parts marked \notinrelease{} in this document. \\
+\end{longtable}
 }
 
 
@@ -102,8 +115,9 @@ The figures are UML~2 diagrams drawn with PlantUML from sources kept with this d
 \begin{itemize}
   \item \textbf{Vocabulary.} Capitalized words such as Request, Hold, Loan, Shortlist, Waitlist, and Refund have the meaning given in the glossary (Appendix~\ref{app:glossary}), taken from the project vocabulary file. Credits are for showback only, so no money words are used.
   \item \textbf{Requirement identifiers} are set in bold. Functional requirements keep their dot notation, for example \req{Matched.Shortlist.Build}. Other identifiers print with the numbers the SRS gives them, for example \req{QA-correct}; the table below gives the key each number stands for in the sources (\req{QA-correct} is \code{QA-correct}).
-  \item \textbf{Design identifiers.} Responsibilities are \rid{1} to \rid{34} (Section~\ref{sec:decomp}), requirements changes \rc{1} to \rc{5} (above), architecture decisions D-A to D-L and their records \adr{0001} to \adr{0007} (Section~\ref{sec:arch}).
+  \item \textbf{Design identifiers.} Responsibilities are \rid{1} to \rid{34} (Section~\ref{sec:decomp}), requirements changes \rc{1} to \rc{7} (above), architecture decisions D-A to D-L and their records \adr{0001} to \adr{0007} (Section~\ref{sec:arch}).
   \item \textbf{Code.} Identifiers are set in \code{monospace}, module names in \module{bold sans-serif}. Each module is one Java package \code{edu.cwru.openbench.<module>}; signatures are Java~25; every application-service method runs in one transaction unless marked \emph{(read-only)}. Tables and columns are \code{snake\_case}.
+  \item \textbf{Not in Release~1.} A design element that the final build does not implement keeps its place and is marked \notinrelease; where only part of it is unbuilt, the text says which part.
   \item \textbf{Time.} Instants are \code{timestamptz}; windows are half-open, $[\mathit{start}, \mathit{end})$; Loan days and availability ranges are inclusive dates. All windows, Price Bands, and Periods are in the company's one time zone.
 \end{itemize}
 
@@ -114,7 +128,7 @@ The figures are UML~2 diagrams drawn with PlantUML from sources kept with this d
 \midrule
 CO & stack 1, db 2, api 3, tx 4, jobs 5, auth 6, plugin 7 \\
 UI, SI, CI & UI: draft 1, shortlist 2, inventory 3; SI: db 1, api 2; CI: https 1, inapp 2 \\
-PE, SE & PE: scale 1, page 2, shortlist 3, jobs 4; SE: roles 1, password 2, data 3, visibility 4 \\
+PE, SE & PE: scale 1, page 2, shortlist 3, jobs 4; SE: roles 1, password 2, data 3, visibility 4, signin 5 \\
 QA & correct 1, atomic 2, audit 3, available 4, usable 5, extensible 6, retention 7 \\
 UD, AS, DE & UD: guide 1, admin 2, help 3; AS: planner 1, inventory 2, honest 3, calendar 4; DE: platform 1, tooling 2 \\
 LI & company 1, money 2, integrations 3, consent 4 \\

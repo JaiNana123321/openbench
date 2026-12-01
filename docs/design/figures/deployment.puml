@@ -1,6 +1,7 @@
 @startuml deployment
 ' F4 Deployment of Release 1: one container running the Spring Boot jar, one PostgreSQL 16
-' database, an optional nginx in front for TLS. Single instance (no high availability).
+' database, and nginx in front for TLS under the profiles prod,proxy; under prod alone Tomcat serves
+' HTTPS on 8443 itself. Single instance (no high availability).
 skinparam shadowing false
 skinparam defaultFontName Helvetica
 skinparam defaultFontSize 12
@@ -32,10 +33,10 @@ node "User workstation" as WS {
 }
 
 node "On-site server" as Server {
-  node "nginx <<optional>>\nTLS termination" as Nginx
+  node "nginx (prod,proxy)\nTLS termination;\nHTTP :80 redirects (301)" as Nginx
   node "Docker container (Java 25 runtime)" as Container {
     artifact "openbench.jar (Spring Boot 3)" as Jar {
-      component "embedded Tomcat\n:8080" as Tomcat
+      component "embedded Tomcat\n:8080 HTTP (prod,proxy)\n:8443 HTTPS (prod)" as Tomcat
       component "REST API /api\n(nine modules)" as Api
       component "static SPA\n(index.html, assets)" as Static
       component "scheduled jobs\nDueWorkJob,\nPeriodRolloverJob" as Jobs
@@ -45,8 +46,8 @@ node "On-site server" as Server {
 }
 
 Browser --> Nginx : HTTPS :443
-Nginx --> Tomcat : HTTP :8080\n(local)
-Browser ..> Tomcat : HTTPS (TLS in Tomcat\nwhen nginx is absent)
+Nginx --> Tomcat : HTTP :8080 (local)\nX-Forwarded-For, -Proto
+Browser ..> Tomcat : HTTPS :8443\n(prod alone, no nginx)
 Tomcat --> Api
 Tomcat --> Static
 Api --> DB : JDBC :5432

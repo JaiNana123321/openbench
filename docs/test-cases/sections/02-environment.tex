@@ -6,7 +6,7 @@
 \textbf{Component} & \textbf{Version and notes} \\
 \midrule
 Server & Java~25, Spring Boot~3.5, one process serving the API under \code{/api} and the web client. \\
-Database & PostgreSQL~16 (image \code{postgres:16-alpine}) in Docker, started from \code{compose.yaml}; the schema is created by the Flyway migrations of the build. \\
+Database & PostgreSQL~16 (image \code{postgres:16-alpine}) in Docker, started from \code{compose.yaml}; the schema is created by the Flyway migrations of the build, and the profile \code{demo} adds the demo data. \\
 Web client & React~19 built with Vite~7, packed into the server's jar. Tested in a current desktop version of Chrome or Firefox at a window width of at least 1280 pixels. \\
 API client & For the steps that call the API directly: \code{curl} with a cookie jar, or the browsable API page at \code{/api/docs/ui} while signed in. \\
 Automated tests & Maven~3.9 (\code{mvn verify}), Docker for the Testcontainers PostgreSQL~16 database, Node~24 for the client tests. \\
@@ -17,13 +17,13 @@ Machines & The team's laptops (macOS and Linux) with Docker running; no special 
 \subsection{Installation and Configuration}\label{sec:install}
 \begin{enumerate}
   \item Check out the build under test (Section~\ref{sec:product}) and start Docker.
-  \item Start the application with the demo data: \code{mvn spring-boot:run -Dspring-boot.run.profiles=demo}. The server starts the database container, migrates it, and loads the seed data.
-  \item Open \code{http://localhost:8080} and sign in with a login of Table~\ref{tab:accounts}.
+  \item Start the application with a fresh database and the demo data: \code{scripts/demo-reset.sh -{}-docker}, which needs only Docker and runs the database and the application under Docker Compose, or \code{scripts/demo-reset.sh}, which runs the application with Maven (\code{mvn spring-boot:run -Dspring-boot.run.profiles=demo}) and needs JDK~25 and Maven. Either way the script removes the database, starts the application under the profile \code{demo}, which migrates the new database and loads the seed data, waits until it answers, and prints the URL, the logins, and the day D of Section~\ref{sec:dates}.
+  \item Open \code{http://localhost:8080} and sign in with a login of Table~\ref{tab:accounts}. \code{OPENBENCH\_PORT} sets another port.
 \end{enumerate}
-The company time zone is \code{America/New\_York} (setting \code{OPENBENCH\_ZONE}); every time in this document is in that zone. \textbf{Reset.} To return to the test world, stop the application, run \code{docker compose down} (which removes the database container and its data), and start the application again. The database is reset at the start of each subsection of Section~\ref{sec:cases}, and again before any test case whose preconditions say ``fresh test world''. The seed posts the Grants of the Period in which the database is created, and the build under test has no Period rollover yet, so a database created before a Period ended is reset before the next test case runs.
+The test cases are run under the profile \code{demo} alone. The profile \code{showcase} adds the final demo's Requests, Loans, and Suggestions to the demo data, so the test world no longer holds; \code{prod} (HTTPS only, on port 8443, without the browsable API page) and \code{prod,proxy} (behind an nginx reverse proxy that terminates TLS) are for an installation. The company time zone is \code{America/New\_York} (setting \code{OPENBENCH\_ZONE}); every time in this document is in that zone. \textbf{Reset.} To return to the test world, run the script again: it stops the application it started, removes the database, and starts afresh. The database is reset at the start of each subsection of Section~\ref{sec:cases}, and again before any test case whose preconditions say ``fresh test world''. The seed posts the Grants of the Period in which the database is created. When that Period ends, the Period rollover expires each Team's unspent granted credits and posts the next Period's Grants, so the Accounts no longer match the test world; a database created before a Period ended is therefore reset before the next test case runs.
 
 \subsection{Test Accounts}\label{sec:accounts}
-Every seeded Member's password is \code{demo}; every Member also holds the role Member.
+Every seeded Member's password is \code{demo}; every Member also holds the role Member. Under the profile \code{demo} the sign-in page also offers a one-click sign-in for each of them. Five failed sign-ins for one username within 15 minutes make it wait before the next attempt (\TC{adm-signin-limit}); restarting the application clears the counts.
 
 \begin{table}[h]
 \centering\small
@@ -45,7 +45,7 @@ Every seeded Member's password is \code{demo}; every Member also holds the role 
 \end{table}
 
 \subsection{Test World}\label{sec:world}\label{sec:data}
-Every test case starts from the following data unless its preconditions say otherwise. Items 1 to 4 are loaded by the demo seed; item 5 is entered through the Administrator's skill list and each Member's profile before the first test case of Sections~\ref{cases:profiles}, \ref{cases:matched}, and~\ref{cases:lifecycle} (the automated tests create it in their setup).
+Every test case starts from the following data unless its preconditions say otherwise. All five items are loaded by the demo seed, item 5 as if the Administrator had entered the skill list and each Member their own skills and availability (the automated tests create it in their setup).
 
 \begin{enumerate}
   \item \textbf{Resource Types and Resources} (all owned by \code{dave}):

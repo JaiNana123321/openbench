@@ -113,16 +113,16 @@ class TestCaseDocumentTest {
     }
 
     @Test
-    @DisplayName("The document in docs/: 91 cases in 12 areas, unique keys, and 47 requirements, as gen_trace.py counts")
+    @DisplayName("The document in docs/: 92 cases in 12 areas, unique keys, and 47 requirements, as gen_trace.py counts")
     void readsTheRealDocument() {
         TestCaseDocument document = TestCaseDocument.load();
 
-        assertThat(document.cases()).hasSize(91);
-        assertThat(document.keys()).hasSize(91);
+        assertThat(document.cases()).hasSize(92);
+        assertThat(document.keys()).hasSize(92);
         assertThat(document.areas()).extracting(Area::code).containsExactly(
                 "INV", "PRF", "SUG", "DRF", "MAT", "EXC", "MET", "LIF", "REL", "LED", "DSH", "ADM");
         assertThat(document.cases()).extracting(TestCase::priority).containsOnly("High", "Medium", "Low");
-        assertThat(document.cases().stream().filter(c -> c.priority().equals("High"))).hasSize(63);
+        assertThat(document.cases().stream().filter(c -> c.priority().equals("High"))).hasSize(64);
         assertThat(document.cases()).filteredOn(c -> c.key().equals("drf-balance-boundary")).singleElement()
                 .satisfies(c -> {
                     assertThat(c.id()).isEqualTo("TC-DRF-08");

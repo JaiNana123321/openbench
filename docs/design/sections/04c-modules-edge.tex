@@ -150,25 +150,29 @@ The client's interface is its routes. Each screen calls the API groups of the mo
 \toprule
 \textbf{Screen} & \textbf{Route} & \textbf{API groups} & \textbf{Roles} \\
 \midrule
+Home & \code{/} & Session (\path{/api/me}) & everyone \\
 Requests & \code{/requests} & \module{Requests} & Manager; Planner reads \\
 Draft Request & \code{/requests/:id} (Draft) & \module{Requests} (Draft view, line edits, split, submit, withdraw, Suggestions), \module{Inventory} (types), \module{Settings} (a Metered type's tiers) & Manager \\
-Request detail & \code{/requests/:id} & \module{Requests} (detail, Release, end Loan early), \module{Allocation} (Waitlist position) & Manager; Planner reads \\
+Request detail & \code{/requests/:id} & \module{Requests} (detail, Shortlist and Candidates of a Person line, Release, end Loan early), \module{Allocation} (Waitlist position) & Manager; Planner reads \\
 Suggestions & \code{/suggestions} & \module{Requests} (Suggestions) & Member; Manager decides \\
-Shortlist & \code{/shortlist/:lineId} & \module{Requests} (\code{shortlist}, \code{selectCandidates}) & requesting Manager \\
+Shortlist & \code{/shortlist/:lineId} \notinrelease{} (on the Request detail page instead) & \module{Requests} (\code{shortlist}, \code{selectCandidates}) & requesting Manager \\
 Approvals & \code{/approvals} & \module{Allocation} (outstanding), \module{Requests} (\code{decideApproval}) & lending Manager \\
-Inventory & \code{/inventory}, \code{/inventory/resources/:id} & \module{Inventory}, \module{Allocation} (Holds timeline, free for a window) & everyone; Resource Owner edits own \\
+Inventory & \code{/inventory}, \code{/inventory/resources/new}, \code{/inventory/resources/:id} & \module{Inventory}, \module{Allocation} (Holds timeline, free for a window) & everyone; Resource Owner adds, edits own \\
 Dashboard & \code{/dashboard} & \module{Dashboard} (with requested against used units) & by role \\
 Usage & \code{/usage} & \module{Allocation} (\code{UsageService}), \module{Settings} (Periods) & Resource Owner \\
 Statement & \code{/statement} & \module{Ledger} (Statement; mid-Period Grant) & Manager (own); Planner \\
 Settings & \code{/settings} & \module{Settings} (with service tiers, Metered bump cutoffs, and surcharge rates); escalated Requests from \module{Requests} & Capacity Planner \\
 Escalations & \code{/escalations} & \module{Requests} (\code{escalations}, \code{decideApproval}) & Capacity Planner \\
-Administration & \code{/admin/members}, \code{/admin/teams}, \code{/admin/skills}, \code{/admin/types}, \code{/admin/changes} & \module{Members}, \module{Inventory} (Resource Types) & Administrator \\
-Profile & \code{/profile}, \code{/profile/:memberId} & \module{Members}, \module{Allocation} (Loans) & self; own Manager \\
-Guide & \code{/guide} & none (static, one page per role) & everyone \\
+Administration & \code{/admin/members}, \code{/admin/teams}, \code{/admin/skills}, \code{/admin/types}, \code{/admin/types/new}, \code{/admin/types/:id}, \code{/admin/changes} & \module{Members}, \module{Inventory} (Resource Types) & Administrator \\
+Profile & \code{/profile} & \module{Members}, \module{Allocation} (Loans) & self \\
+Team & \code{/team} & \module{Members} (roster) & Manager \\
+Team Member & \code{/team/members/:id} & \module{Members} (profile, availability), \module{Allocation} (Loans) & the Member's Manager \\
+Notifications & \code{/notifications} & \module{Notifications} & everyone \\
+Guide & \code{/guide} \notinrelease{} (a user's manual replaces it) & none (static, one page per role) & everyone \\
 \bottomrule
 \end{tabularx}\par}
 
-\textbf{Navigation and roles.} \code{/login} posts to Spring Security's form login; the client then fetches the session (Member, Team, roles) once. The menu offers the screens above as the roles allow, and a header on every route shows the signed-in Member, the Team, and the unread notifications. A route the roles do not allow shows a ``not allowed'' page, a convenience only, since the server refuses the call anyway (\req{SE-roles}).
+\textbf{Navigation and roles.} \code{/login} posts to Spring Security's form login; under the profile \code{demo} it also offers one button per demo Member (GET \path{/api/demo/accounts}). The client then fetches the session (Member, Team, roles) once. The menu offers the screens above as the roles allow, and a header on every route shows the signed-in Member, the Team, and the unread notifications. A route the roles do not allow shows a ``not allowed'' page, a convenience only, since the server refuses the call anyway (\req{SE-roles}).
 
 \textbf{State and data fetching.} Server state lives only in the TanStack Query cache, keyed by resource (a Request, its Draft view, the Account); a mutation invalidates the keys it affects, so a submit refreshes the Request, the list, and the Account. Form state stays in its screen; there is no other store. Types are generated from the OpenAPI document by \code{openapi-typescript}, and a back-end test fails when the live document differs from the committed copy. A small fetch wrapper adds the CSRF header, turns \code{problem+json} into a typed error with its \code{code}, and sends a 401 to \code{/login}. The Draft Request screen never prices anything: each edit is saved and the Draft view refetched, and its Quotes, totals, and shortfall are drawn as returned, so the Quote shown is the Quote locked. Unread notifications refresh every 30 seconds.
 

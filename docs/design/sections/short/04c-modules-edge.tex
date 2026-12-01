@@ -10,11 +10,14 @@ Dashboard answers the showback questions: how much of each Resource Type was use
 \field{Provided interface}
 \begin{lstlisting}[language=Java]
 // dashboard (read-only)
-interface DashboardQueries {
-  Utilization utilization(ResourceTypeId type, PeriodId period);   // allocated hours / available hours; idle = available - allocated
-  Idle idleNextDays(ResourceTypeId type, int days); int waitingCount(ResourceTypeId type);
-  TeamCredits credits(TeamId team, PeriodId period);        // Grants, Charges, Earnings, Refunds, expired, Balance, Available
-  PersonDays personDays(TeamId team, PeriodId period);      // lent and borrowed
+// every method answers a list of the types or Teams in the caller's scope; a null filter means all in scope, a null Period the current one
+class DashboardQueries {
+  List<TypeUtilization> utilization(PeriodId period, ResourceTypeId type);   // allocated hours / available hours; idle for the Period to date
+  List<TypeIdle> idleNextDays(int days, ResourceTypeId type);                 // idle = available - allocated, from now
+  List<TypeWaiting> waitingCount(ResourceTypeId type);
+  List<TeamCredits> credits(PeriodId period, TeamId team);   // Grants, Charges, Earnings, Refunds, expired, Balance, Available
+  List<PersonDays> personDays(PeriodId period, TeamId team); // lent and borrowed
+  List<TeamTypeUsage> usage(PeriodId period);                // Stretch: requested and used unit-hours, recorded and unrecorded counts
 }
 \end{lstlisting}
 
@@ -22,7 +25,7 @@ interface DashboardQueries {
 Read-only SQL through the views below. \module{Members}: \code{MemberService.profile}.
 
 \field{Data owned}
-No tables; the views \code{v\_type\_hours}, \code{v\_team\_credits}, and \code{v\_waiting}.
+No tables; the views \code{v\_type\_hours}, \code{v\_team\_credits}, \code{v\_waiting}, and \code{v\_metered\_usage} (Stretch). Percentages and hours are rounded half-up to two decimals.
 
 \field{Invariants}
 \begin{itemize}
@@ -31,7 +34,7 @@ No tables; the views \code{v\_type\_hours}, \code{v\_team\_credits}, and \code{v
 \end{itemize}
 
 \field{Failure behavior}
-{\sloppy An unknown type or Period raises \code{NotFoundException}, and so does an object outside the caller's scope (404). The one \code{RuleViolation}, \code{CLASS\_MISMATCH}, refuses utilization of a Matched type.\par}
+{\sloppy An unknown type, Team, or Period raises \code{NotFoundException}, and so does a filter naming one outside the caller's scope (404); a role that gives no dashboard is refused (403). The one \code{RuleViolation}, \code{CLASS\_MISMATCH}, refuses utilization of a Matched type.\par}
 
 % =====================================================================================================
 \modulespec{Jobs}{jobs}{jobs}
@@ -84,19 +87,24 @@ The client's interface is its routes. Each screen calls the API groups of the mo
 \endhead
 \bottomrule
 \endlastfoot
+Home & \code{/} & Session (\path{/api/me}) & everyone \\
 Requests & \code{/requests} & \module{Requests} & Manager; Planner reads \\
-Draft Request & \code{/requests/:id} (Draft) & \module{Requests} (Draft view, line edits, split, submit, withdraw, Suggestions), \module{Inventory} (types) & Manager \\
-Request detail & \code{/requests/:id} & \module{Requests} (detail, Release, end Loan early), \module{Allocation} (Waitlist position) & Manager; Planner reads \\
+Draft Request & \code{/requests/:id} (Draft) & \module{Requests} (Draft view, line edits, split, submit, withdraw, Suggestions), \module{Inventory} (types), \module{Settings} (a Metered type's tiers) & Manager \\
+Request detail & \code{/requests/:id} & \module{Requests} (detail, Shortlist and Candidates of a Person line, Release, end Loan early), \module{Allocation} (Waitlist position) & Manager; Planner reads \\
 Suggestions & \code{/suggestions} & \module{Requests} (Suggestions) & Member; Manager decides \\
-Shortlist & \code{/shortlist/:lineId} & \module{Requests} (\code{shortlist}, \code{selectCandidates}) & requesting Manager \\
+Shortlist & \code{/shortlist/:lineId} \notinrelease{} (on the Request detail page instead) & \module{Requests} (\code{shortlist}, \code{selectCandidates}) & requesting Manager \\
 Approvals & \code{/approvals} & \module{Allocation} (outstanding), \module{Requests} (\code{decideApproval}) & lending Manager \\
-Inventory & \code{/inventory}, \code{/inventory/resources/:id} & \module{Inventory}, \module{Allocation} (Holds timeline, free for a window) & everyone; Resource Owner edits own \\
-Dashboard & \code{/dashboard} & \module{Dashboard} & by role \\
+Inventory & \code{/inventory}, \code{/inventory/resources/new}, \code{/inventory/resources/:id} & \module{Inventory}, \module{Allocation} (Holds timeline, free for a window) & everyone; Resource Owner adds, edits own \\
+Dashboard & \code{/dashboard} & \module{Dashboard} (with requested against used units) & by role \\
+Usage & \code{/usage} & \module{Allocation} (\code{UsageService}), \module{Settings} (Periods) & Resource Owner \\
 Statement & \code{/statement} & \module{Ledger} (Statement; mid-Period Grant) & Manager (own); Planner \\
-Settings & \code{/settings} & \module{Settings}; escalated Requests from \module{Requests} & Capacity Planner \\
+Settings & \code{/settings} & \module{Settings} (with service tiers, Metered bump cutoffs, and surcharge rates); escalated Requests from \module{Requests} & Capacity Planner \\
 Escalations & \code{/escalations} & \module{Requests} (\code{escalations}, \code{decideApproval}) & Capacity Planner \\
-Administration & \code{/admin/members}, \code{/admin/teams}, \code{/admin/skills}, \code{/admin/types} & \module{Members}, \module{Inventory} (Resource Types) & Administrator \\
-Profile & \code{/profile}, \code{/profile/:memberId} & \module{Members}, \module{Allocation} (Loans) & self; own Manager \\
+Administration & \code{/admin/members}, \code{/admin/teams}, \code{/admin/skills}, \code{/admin/types}, \code{/admin/types/new}, \code{/admin/types/:id}, \code{/admin/changes} & \module{Members}, \module{Inventory} (Resource Types) & Administrator \\
+Profile & \code{/profile} & \module{Members}, \module{Allocation} (Loans) & self \\
+Team & \code{/team} & \module{Members} (roster) & Manager \\
+Team Member & \code{/team/members/:id} & \module{Members} (profile, availability), \module{Allocation} (Loans) & the Member's Manager \\
+Notifications & \code{/notifications} & \module{Notifications} & everyone \\
 \end{longtable}}
 
 \field{Required interfaces}

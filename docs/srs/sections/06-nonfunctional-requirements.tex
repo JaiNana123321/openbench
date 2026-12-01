@@ -20,6 +20,7 @@ None. The system controls no physical equipment and its records cannot cause inj
 \se{data}{The system shall store no personal data beyond name, email address, Team, skills, and availability.}
 \se{visibility}{A Member shall see only what their roles allow: their own profile and Loans; as Manager, their Team's roster, Requests, and Statements and the Shortlists of their own Requests; as Capacity Planner, every Team's; as Resource Owner, the timelines of their Resources. Statements of other Teams shall never be visible to a Manager.}
 \se{session}{Sessions shall expire after 12 hours of inactivity and every authentication attempt, success or failure, shall be logged with timestamp and username.}
+\se{signin}{After five failed sign-ins for one username, or twenty from one network address, within 15~min, the system shall make the next sign-in attempt for that username or from that address wait. The wait shall be 30~s from the last failure and shall double with each further failure, up to 15~min. An attempt made during the wait shall be refused without its password being checked, shall tell the user how long to wait, and shall not count as a failure. A successful sign-in shall clear the failures counted for its username.}
 
 \subsection{Software Quality Attributes}
 

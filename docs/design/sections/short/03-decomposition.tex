@@ -58,15 +58,15 @@ Every responsibility has exactly one owning module, the one that holds its data 
 \rid{24} & Keep every Capacity Planner setting as data, applied to future Quotes and events, with a change log & \req{Planner.Settings}, \req{Admin.Member.Create} & \module{Settings} \\
 \addlinespace
 \multicolumn{4}{@{}l}{\itshape Crosscutting}\\
-\rid{25} & Authenticate Members by username and password; enforce roles on every action, from the client or the API alike & \req{Admin.Member.Create}, \req{SE-roles}, \req{SE-password}, \req{CO-auth}, \req{CO-api} & \code{security}, \module{Members} \\
+\rid{25} & Authenticate Members by username and password; enforce roles on every action, from the client or the API alike & \req{Admin.Member.Create}, \req{SE-roles}, \req{SE-password}, \req{SE-signin}, \req{CO-auth}, \req{CO-api} & \code{security}, \module{Members} \\
 \rid{26} & Scope every read to the caller's own record, Team, owned Resources, or role & \req{SE-visibility}, \req{Profile.Availability}, \req{Ledger.Account}, \req{Dashboard.Credits} & every module \\
 \rid{27} & Record actor, change, and time for every Request and line state change and every setting change & \req{Lifecycle.States}, \req{Exclusive.Bump.Effect}, \req{QA-audit}, \req{QA-retention} & \module{Requests}, \module{Settings} \\
 \rid{28} & Run timed work: lapse Objection Windows, expire waiting lines, roll Periods over, from one injected \code{Clock} & \req{Lifecycle.Window.Start}, \req{Ledger.Grant.Period}, \req{PE-jobs}, \req{CO-jobs} & \module{Jobs} \\
 \rid{29} & Notify Members in-app of approval requests, outcomes, Bumps, Loans, escalations, and declined Suggestions & \req{CI-inapp}, \req{Lifecycle.Allocate}, \req{Matched.Loan.Form}, \req{Suggest.Accept.Existing} & \module{Notifications} \\
 \rid{30} & Present the role-based screens over the REST API, with Quotes fetched from the server & \req{UI-draft}, \req{UI-shortlist}, \req{UI-inventory}, \req{QA-usable}, \req{QA-available} & Web client \\
 \addlinespace
-\multicolumn{4}{@{}l}{\itshape Stretch, designed as extension points (Section~\ref{sec:evo})}\\
-\rid{31} & Service tiers with a premium on Metered lines, and Bumps of lower-tier units by \code{Bumpable} on \code{MeteredAllocator} & \req{Metered.Tier.Define}, \req{Metered.Tier.Bump} & \module{Allocation} \\
+\multicolumn{4}{@{}l}{\itshape Stretch: R31 to R33 built after Release~1, R34 an extension point (Section~\ref{sec:evo})}\\
+\rid{31} & Service tiers with a premium on Metered lines, and Bumps of whole lower-tier lines by \code{Bumpable} on \code{MeteredAllocator} & \req{Metered.Tier.Define}, \req{Metered.Tier.Bump} & \module{Allocation} \\
 \rid{32} & Record units actually used per Metered allocation and compare requested with used & \req{Metered.Usage.Record}, \req{Metered.Usage.Compare}, \req{Dashboard.Usage} & \module{Allocation}, \module{Dashboard} \\
 \rid{33} & Add a demand surcharge multiplier inside \code{Pricing.quote} that rises as the requested window fills & \req{Ledger.Surcharge} & \module{Ledger} \\
 \rid{34} & Deliver notifications by email as well as in-app, through a second \code{Delivery}, \code{EmailDelivery} & \req{CI-inapp} (Stretch part) & \module{Notifications} \\

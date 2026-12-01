@@ -1,16 +1,16 @@
 % 01-introduction.tex — OpenBench Software Design Document, short edition (condensed from sections/01-introduction.tex on 2026-10-05).
 \section{Introduction}\label{sec:intro}
-\enlargethispage{2\baselineskip}% keeps the Introduction on one page
+\enlargethispage{3\baselineskip}% keeps the Introduction on one page
 
 \subsection{Purpose and Scope}
 
 This document specifies the design of Release~1 of \SRSproduct{}, the internal marketplace in which a Manager posts one Request for people, Exclusive resources, and Metered capacity, and the system allocates each Request Line under the policy of its Allocation Class and settles it in credits.
 
-The design covers every Release~1 requirement of the SRS. It divides the system into nine back-end modules and a web client (Section~\ref{sec:arch}) and specifies each module down to Java signatures, owned tables, invariants, and failure behavior (Section~\ref{sec:modules}). The six Stretch requirements are designed only as extension points (Section~\ref{sec:evo}).
+The design covers every Release~1 requirement of the SRS. It divides the system into nine back-end modules and a web client (Section~\ref{sec:arch}) and specifies each module down to Java signatures, owned tables, invariants, and failure behavior (Section~\ref{sec:modules}). The six Stretch requirements were built after Release~1 (Section~\ref{sec:evo}).
 
 \subsection{Requirements Baseline and Changes}
 
-The baseline is the \SRSproduct{} Software Requirements Specification, version~\SRSversion{} of \SRSdate{}. Identifiers are those of its short edition: 41 Release~1 and 6 Stretch functional requirements in dot notation, twelve use cases, and the CO, UI, SI, CI, PE, SE, QA, UD, AS, and DE identifiers. Version~\SRSversion{} differs from version~0.2, the edition that was graded, by the five requirements changes below (the last two in one row).
+The baseline is the \SRSproduct{} Software Requirements Specification, version~\SRSversion{} of \SRSdate{}. Identifiers are those of its short edition: 41 Release~1 and 6 Stretch functional requirements in dot notation, twelve use cases, and the CO, UI, SI, CI, PE, SE, QA, UD, AS, and DE identifiers. Version~\SRSversion{} differs from version~0.2, the edition that was graded, by the seven requirements changes below.
 
 {\small\renewcommand{\arraystretch}{1.1}
 \begin{tabularx}{\textwidth}{@{}L{2.3cm}YL{4.6cm}@{}}
@@ -29,6 +29,9 @@ Sections~\ref{sec:data} and~\ref{sec:cross}. \\
 \rc{4}, \rc{5} &
 Optional approvals never hold a Request in Pending; a Refund's lead time runs to the start of the occurrence. &
 \req{Lifecycle.Evaluate}, \req{Release.Refund}; S1 to S4. \\
+\rc{6}, \rc{7} &
+Rules the build settled; \req{SE-signin}; \notinrelease{} marks. &
+Sections~\ref{sec:modules} and~\ref{sec:api}. \\
 \bottomrule
 \end{tabularx}
 }
@@ -41,4 +44,4 @@ Optional approvals never hold a Request in Pending; a Refund's lead time runs to
 
 The figures are UML~2 diagrams drawn with PlantUML from sources kept with this document; color carries no meaning, so every figure reads in grayscale. Three elements go beyond plain boxes and arrows; messages in sequence diagrams are numbered and named after the operations of Section~\ref{sec:modules}. \textbf{Interface lollipop and socket:} in the component diagram the port \code{ReductionGuard} is drawn as a provided interface (a ball, or lollipop) on \module{Allocation} and a required interface (a socket) on \module{Inventory}; the call at run time goes from Inventory to Allocation, but the compile-time dependency goes the other way. \textbf{Dashed arrows labeled read-only:} the dashed arrows from \module{Dashboard} stand for SQL reads through views over other modules' tables, where a solid arrow is a call to a module's application service. \textbf{\code{alt} and \code{opt} frames:} in sequence diagrams an \code{alt} frame holds alternative branches, each with its guard in brackets, and failure branches are always drawn as an \code{alt} branch.
 
-Requirement identifiers are set in bold: functional requirements keep their dot notation, for example \req{Lifecycle.States}, and other identifiers print with the numbers the SRS gives them, for example \req{QA-correct}. Signatures are Java~17; every application-service method runs in one transaction unless marked \emph{(read-only)}. All windows, Price Bands, and Periods are in the company's one time zone.
+Requirement identifiers are set in bold: functional requirements keep their dot notation, for example \req{Lifecycle.States}, and other identifiers print with the numbers the SRS gives them, for example \req{QA-correct}. Signatures are Java~25; every application-service method runs in one transaction unless marked \emph{(read-only)}. All windows, Price Bands, and Periods are in the company's one time zone.

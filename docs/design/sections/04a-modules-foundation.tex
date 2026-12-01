@@ -48,7 +48,7 @@ Every active Member holds the authority \code{MEMBER}; \code{member\_role} store
 \toprule
 \textbf{Operation} & \textbf{Preconditions (refused with)} & \textbf{Notes} \\
 \midrule
-\code{createMember} & username unused (\code{USERNAME\_TAKEN}); email unused (\code{EMAIL\_TAKEN}); Team not retired (\code{TEAM\_RETIRED}) & password hashed with bcrypt; plain text never stored or logged \\
+\code{createMember} & username unused (\code{USERNAME\_TAKEN}); email unused (\code{EMAIL\_TAKEN}); Team not retired (\code{TEAM\_RETIRED}); password of 8 to 72 UTF-8 bytes (\code{VALIDATION\_FAILED}) & password hashed with bcrypt, whose input is at most 72 bytes, so a longer one is refused, not cut short; plain text never stored or logged \\
 \code{deactivate}, \code{moveToTeam} & a Manager leaves only as the Team's last active Member (\code{TEAM\_NEEDS\_MANAGER}); an active Administrator remains (\code{LAST\_ADMINISTRATOR}); target Team not retired (\code{TEAM\_RETIRED}) & history, formed Loans, and submitted Requests are unchanged \\
 \code{grantRole} & Member active (\code{MEMBER\_INACTIVE}) & \code{MANAGER}: the previous Manager of the Member's own Team loses it in the same transaction \\
 \code{revokeRole} & role is not \code{MANAGER} (\code{TEAM\_NEEDS\_MANAGER}); not the last \code{ADMIN} (\code{LAST\_ADMINISTRATOR}) & a Manager is replaced by granting the role to the successor \\
@@ -57,6 +57,8 @@ Every active Member holds the authority \code{MEMBER}; \code{member\_role} store
 \code{updateAvailability} & every range has from $\le$ to (\code{RANGE\_INVALID}) & replaces the list; overlapping and touching ranges are merged on save \\
 \bottomrule
 \end{tabularx}\par}
+
+\textbf{The first Administrator.} A new installation has no Member, and only an Administrator creates one. When \code{OPENBENCH\_INITIAL\_ADMIN\_USERNAME} and \code{OPENBENCH\_INITIAL\_ADMIN\_PASSWORD} are set (Table~\ref{tab:cross-config}), \code{InitialAdminRunner} creates at start-up, in one transaction, a Team (\code{\_TEAM}, default \code{Administration}) and in it a Member (\code{\_NAME}, default \code{Administrator}; \code{\_EMAIL}, default \code{<username>@localhost}) holding \code{ADMIN}; the \code{admin\_change} rows it writes have a null actor. It acts only while no Member exists, not even an inactive one. Each value is checked by the rules of \code{createMember} and the Team name by those of \code{createTeam}; a variable set without its partner, or a value those rules refuse, stops the start with a message naming the variable, never the value. Once a Member exists, later starts ignore the variables and log a warning.
 
 \field{Required interfaces}
 None. Members hashes passwords with the bcrypt \code{PasswordEncoder} bean of the \code{security} configuration and reaches \code{security} only through the \code{MemberAccessChanged} event.

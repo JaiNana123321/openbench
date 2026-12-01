@@ -13,11 +13,11 @@
 
 \subsection{Safety Requirements}
 
-None. The system manages records, not physical equipment; an allocation mistake is fixed with a Release or a Bump.
+None. The system manages records, not physical equipment; a Release or a Bump fixes an allocation mistake.
 
 \subsection{Security Requirements}
 
-The system keeps only the personal data it needs, checks roles on the server for every action, and shows each role only its own scope.
+The system keeps only the personal data it needs, checks roles on the server, and shows each role only its own scope.
 
 \se{roles}{The server shall enforce the signed-in Member's roles on every action, whether it arrives from the user interface or directly through the API.}
 
@@ -26,6 +26,8 @@ The system keeps only the personal data it needs, checks roles on the server for
 \se{data}{The system shall store no personal data beyond name, email address, Team, skills, and availability.}
 
 \se{visibility}{A Member shall see only what their roles allow: their own profile and Loans; as Manager, their Team's roster, Requests, Statements, and the Shortlists of their own Requests; as Capacity Planner, every Team's; as Resource Owner, the timelines of their Resources. Another Team's Statement is never visible to a Manager.}
+
+\se{signin}{After five failed sign-ins for one username, or twenty from one address, within 15~min, further attempts shall wait 30~s, doubling with each further failure up to 15~min, and the user shall be told how long to wait; a success clears the username's failures.}
 
 \subsection{Software Quality Attributes}
 

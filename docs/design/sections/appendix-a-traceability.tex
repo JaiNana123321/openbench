@@ -28,7 +28,7 @@ Each row traces one identifier of the SRS version~\SRSversion{} short edition to
 \req{Suggest.Accept.Existing} & Manager accepts or declines an Open Suggestion & \module{Requests}, \module{Notifications} & \ref{mod:requests}, \ref{mod:notifications} \\
 \req{Draft.Create} & Only a Manager creates and withdraws Requests & \module{Requests} & \ref{mod:requests}, \ref{sec:cross} \\
 \req{Draft.Line.Add} & Line names type, quantity, and future window & \module{Requests} & \ref{mod:requests} \\
-\req{Draft.Line.Required} & Lines marked Required or Optional; split allowed & \module{Requests} & \ref{mod:requests} \\
+\req{Draft.Line.Required} & Lines marked Required or Optional; split allowed, by quantity (shorter windows \notinrelease) & \module{Requests} & \ref{mod:requests} \\
 \req{Draft.Quote.Line} & Quotes, sums, and shortfall shown while drafting & \module{Requests}, \module{Ledger} & \ref{mod:requests}, \ref{mod:ledger} \\
 \req{Draft.Submit.Lock} & Submission locks every Quote and evaluates lines & \module{Requests} & \ref{mod:requests}, \ref{sec:runtime} \\
 \req{Matched.Shortlist.Build} & Shortlist of eligible Persons, least lent first & \module{Allocation}, \module{Members} & \ref{mod:allocation}, \ref{sec:runtime} \\
@@ -82,7 +82,7 @@ Each row traces one identifier of the SRS version~\SRSversion{} short edition to
 \req{UI-3} & Inventory, Dashboard, Settings, and Administration screens & \module{Web client} & \ref{mod:web} \\
 \req{SI-1} & PostgreSQL via JDBC, migrated at start-up & All back-end modules & \ref{sec:data} \\
 \req{SI-2} & REST/JSON API covers every use case & All back-end modules, \module{Web client} & \ref{sec:api} \\
-\req{CI-1} & HTTPS only; plain HTTP redirects & All modules (deployment) & \ref{sec:arch}, \ref{sec:api} \\
+\req{CI-1} & HTTPS only; plain HTTP redirects (under \code{prod} alone \notinrelease) & All modules (deployment), \code{config} package & \ref{sec:arch}, \ref{sec:api} \\
 \req{CI-2} & Notifications delivered in the application only & \module{Notifications} & \ref{mod:notifications}, \ref{sec:cross} \\
 \req{PE-1} & Scale: 500 Members, 10,000 Requests a year & All modules & \ref{sec:arch}, \ref{sec:data} \\
 \req{PE-2} & Any page within 2~s at 95th percentile & All modules & \ref{sec:arch}, \ref{sec:api} \\
@@ -92,6 +92,7 @@ Each row traces one identifier of the SRS version~\SRSversion{} short edition to
 \req{SE-2} & Hashed passwords, HTTPS, 12-hour idle sessions & \module{Members}, \code{security} package & \ref{sec:api}, \ref{sec:cross} \\
 \req{SE-3} & No personal data beyond the profile fields & \module{Members} & \ref{mod:members}, \ref{sec:data} \\
 \req{SE-4} & Each role sees only its own scope & All modules & \ref{sec:cross} \\
+\req{SE-signin} & Repeated failed sign-ins wait before the next attempt & \code{security} package (\code{SignInThrottle}) & \ref{sec:api}, \ref{sec:cross} \\
 \req{QA-1} & No double allocation or overrun under concurrency & \module{Allocation} & \ref{mod:allocation}, \ref{sec:runtime}, \ref{sec:data} \\
 \req{QA-2} & All-or-nothing commit of Holds and credits & \module{Requests}, \module{Ledger} & \ref{mod:requests}, \ref{sec:runtime} \\
 \req{QA-3} & Append-only Ledger; state changes recorded & \module{Ledger}, \module{Requests}, \module{Settings} & \ref{sec:cross}, \ref{sec:data} \\
@@ -101,7 +102,7 @@ Each row traces one identifier of the SRS version~\SRSversion{} short edition to
 \req{QA-7} & Keep records two years; test every requirement & All modules & \ref{sec:data}, \ref{sec:cross} \\
 \midrule
 \multicolumn{4}{@{}l}{\itshape User documentation, assumptions, and dependencies}\\
-\req{UD-1} & One-page in-app guide per role & \module{Web client} & \ref{mod:web} \\
+\req{UD-1} & One-page in-app guide per role \notinrelease; a user's manual replaces it & \module{Web client} & \ref{mod:web} \\
 \req{UD-2} & Guide for installation and first configuration & \module{Members}, \module{Settings} & \ref{sec:cross}, \ref{sec:evo} \\
 \req{UD-3} & Help text for settings and Draft fields & \module{Web client} & \ref{mod:web} \\
 \req{AS-1} & Grants set for every Team before first Period & \module{Settings}, \module{Ledger} & \ref{mod:settings}, \ref{sec:evo} \\

@@ -18,22 +18,22 @@ skinparam component {
   BorderColor #223
 }
 package "Every Member" as M {
-  rectangle "/login\n/profile\n/suggestions\n/guide" as Rm
+  rectangle "/login, /\n/profile\n/suggestions\n/notifications\n/inventory\n/guide (not in Release 1)" as Rm
 }
 package "Manager" as Mg {
-  rectangle "/requests (list, draft editor, detail)\n/shortlist/:lineId\n/approvals\n/statement\n/profile/:memberId" as Rmg
+  rectangle "/requests (list, draft editor, detail\nwith the Shortlist)\n/shortlist/:lineId (not in Release 1)\n/approvals\n/statement\n/team, /team/members/:id" as Rmg
 }
 package "Resource Owner" as RO {
-  rectangle "/inventory/types\n/inventory/resources (timeline)" as Rro
+  rectangle "/inventory/resources/new\n/inventory/resources/:id (timeline)\n/usage" as Rro
 }
 package "Capacity Planner" as CP {
   rectangle "/settings\n/escalations\n/dashboard (all Teams)\n/statement" as Rcp
 }
 package "Administrator" as AD {
-  rectangle "/admin/members\n/admin/teams\n/admin/skills\n/admin/types" as Rad
+  rectangle "/admin/members\n/admin/teams\n/admin/skills\n/admin/types\n/admin/changes" as Rad
 }
 rectangle "Shared" as SH {
-  rectangle "/dashboard (own scope)\n/notifications" as Rsh
+  rectangle "/dashboard (own scope)" as Rsh
 }
 component "/api/members, /api/admin" as A1
 component "/api/suggestions" as A2
@@ -43,8 +43,12 @@ component "/api/ledger" as A5
 component "/api/settings" as A6
 component "/api/dashboard" as A7
 component "/api/notifications" as A8
+component "/api/usage" as A9
 Rm ..> A1
 Rm ..> A2
+Rm ..> A4
+Rm ..> A8
+Rro ..> A9
 Rmg ..> A3
 Rmg ..> A5
 Rmg ..> A1
@@ -56,5 +60,4 @@ Rcp ..> A5
 Rad ..> A1
 Rad ..> A4
 Rsh ..> A7
-Rsh ..> A8
 @enduml

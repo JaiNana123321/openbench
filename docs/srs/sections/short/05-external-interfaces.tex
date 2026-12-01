@@ -25,8 +25,8 @@ All data is stored in PostgreSQL~16, a standard SQL database. Communication betw
 
 \subsection{Communications Interfaces}
 
-All network traffic between browser and server uses HTTPS. HTTP requests are redirected to HTTPS. In Release~1, all notifications are delivered inside the application. A stretch goal would be to send emails through an SMTP server that the Administrator sets up.
+All network traffic between browser and server uses HTTPS. Behind the nginx reverse proxy, HTTP requests are redirected to HTTPS. In Release~1, all notifications are delivered inside the application. A stretch goal would be to send emails through an SMTP server that the Administrator sets up.
 
-\ci{https}{All traffic between browser and server shall use HTTPS; plain HTTP shall only redirect to HTTPS.}
+\ci{https}{All traffic between browser and server shall use HTTPS; plain HTTP shall only redirect to HTTPS. \notinrelease{} The redirect when no reverse proxy is in front: the server alone accepts no plain HTTP.}
 
 \ci{inapp}{All notifications in Release~1 shall be delivered inside the application. \stretchtag{} Email delivery through an Administrator-configured SMTP server.}

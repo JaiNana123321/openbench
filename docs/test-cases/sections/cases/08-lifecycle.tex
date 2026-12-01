@@ -21,7 +21,7 @@ These cases establish that a submitted Request moves to Allocated, Pending, or W
 \tcstep{Open the Statement of Platform.}{None}{Charges of 30.00 and 60.00, each equal to its locked Quote; Balance 4910.00.}
 \tcstep{Open the notifications.}{None}{A notification that A1 was Allocated.}
 \tcfield{Pass criteria}{A1 and both lines are Allocated and charged exactly once.}
-\tcfield{Automated by}{\code{RequestLifecycleTest}: ``Lifecycle.Allocate: every Required line fits, so the lines are allocated and charged their locked Quotes''}
+\tcfield{Automated by}{\code{SubmitEndToEndTest} (1 test); \code{RequestLifecycleTest}: ``Lifecycle.Allocate: every Required line fits, so the lines are allocated and charged their locked Quotes''}
 \end{testcase}
 
 \begin{testcase}{lif-atomic-waiting}{If one Required line cannot be satisfied, nothing is held, allocated, or charged}{Lifecycle.Evaluate, Lifecycle.States}
@@ -108,7 +108,7 @@ These cases establish that a submitted Request moves to Allocated, Pending, or W
 \tcstep{As \code{alice}, open A1 and the Statement.}{None}{L1 and L2 Allocated; Charges 30.00 and 60.00; held credits 0.00; Balance 4910.00; Alice notified.}
 \tcstep{Open the Statement of Operations.}{None}{An Earning of 800.00; Dave's Loan to Platform for D to D+1 exists.}
 \tcfield{Pass criteria}{The Holds, Charges, Loan, Earning, and state change all appear together; none is missing.}
-\tcfield{Automated by}{\code{LoanCasesTest}: ``lif-allocate: when the last approval arrives, everything commits in one step''}
+\tcfield{Automated by}{\code{LoanCasesTest}: ``lif-allocate: when the last approval arrives, everything commits in one step''; \code{RequestLifecycleTest} (all 16 tests, in part)}
 \end{testcase}
 
 \begin{testcase}{lif-optional-drop}{At allocation, Optional lines that cannot be met are dropped with their reason}{Lifecycle.Allocate, Draft.Line.Required}

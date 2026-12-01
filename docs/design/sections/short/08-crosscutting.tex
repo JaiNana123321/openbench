@@ -20,7 +20,7 @@ Request r = requests.findVisible(id, actor.teamId(), actor.has(PLANNER)).orElseT
 
 \subsection{Audit Trail}
 
-Three records keep the history, each written by its owning module in the same transaction as the change it records, so a change and its record commit together or not at all (\req{QA-audit}, \req{Lifecycle.States}). \code{RequestLifecycleService.record} writes a \code{request\_event} row (Request, line, from-state, to-state, actor, time, note) for every state change of a Request or a Request Line. \code{SettingsService.update} writes a \code{setting\_change} row (key, old value, new value, actor, time) for every Capacity Planner change (\req{Admin.Member.Create}, \req{Planner.Settings}). Rows of \code{transaction} are append-only (\req{Ledger.Transaction.Kinds}): the application's database role may insert and select them but not update or delete them, so a correction is a new row naming the one it corrects.
+Four records keep the history, each written by its owning module in the same transaction as the change it records, so a change and its record commit together or not at all (\req{QA-audit}, \req{Lifecycle.States}). \code{RequestLifecycleService.record} writes a \code{request\_event} row (Request, line, from-state, to-state, actor, time, note) for every state change of a Request or a Request Line. \code{SettingsService.update} writes a \code{setting\_change} row (key, old value, new value, actor, time) for every Capacity Planner change (\req{Admin.Member.Create}, \req{Planner.Settings}), and \module{Members} an \code{admin\_change} row for every Member, Team, and role change an Administrator makes; both are insert-only by grant. Rows of \code{transaction} are append-only (\req{Ledger.Transaction.Kinds}): the application's database role may insert and select them but not update or delete them, so a correction is a new row naming the one it corrects.
 
 \subsection{Notifications}
 
@@ -33,7 +33,7 @@ Four exception classes in \code{common} carry every refusal, and one \code{@Rest
 \begin{itemize}
   \item \code{NotFoundException}: the object does not exist or lies outside the caller's scope (404).
   \item \code{ForbiddenException}: the caller sees the object but may not act on it, such as a lending Manager ending a Loan only the borrowing Manager may end (403).
-  \item \code{RuleViolation(code, message)}: a business rule refused the action. Codes that describe the object's current state (\code{WRONG\_STATE}, \code{ALREADY\_DECIDED}, \code{WINDOW\_LAPSED}, \code{SUGGESTION\_CLOSED}, \code{NOT\_ALLOCATED}, \code{PERIOD\_STARTED}) map to 409, all others to 422.
+  \item \code{RuleViolation(code, message)}: a business rule refused the action. Codes that describe the object's current state (\code{WRONG\_STATE}, \code{ALREADY\_DECIDED}, \code{WINDOW\_LAPSED}, \code{SUGGESTION\_CLOSED}, \code{NOT\_ALLOCATED}, \code{PERIOD\_STARTED}, \code{INSIDE\_BUMP\_CUTOFF}, \code{ALLOCATION\_CONFLICT}) map to 409, \code{VALIDATION\_FAILED} (a well-formed value that names nothing valid) to 400, all others to 422.
   \item \code{ConcurrencyRetryException}: an allocation transaction failed twice on a deadlock or lock timeout, which Spring reports as \code{PessimisticLocking\allowbreak FailureException} (503).
 \end{itemize}
 
@@ -41,7 +41,7 @@ Four exception classes in \code{common} carry every refusal, and one \code{@Rest
 
 \subsection{Configuration and Time}
 
-Deployment configuration comes from environment variables through Spring Boot's relaxed binding, so the one Docker image runs unchanged everywhere and no secret lives in the image or the repository (\req{UD-admin}). Fixed settings (Flyway on, schema validation, a two-thread scheduler) ship in the jar. Time is read only from one injected \code{java.time.Clock} bean set to the company zone, never from the no-argument \code{now()} methods, which an ArchUnit rule forbids; tests swap in a clock they move by hand to lapse an Objection Window or cross a Period boundary. All windows, Price Bands, and Periods are in the one company time zone (\req{LI-company}).
+Deployment configuration comes from environment variables through Spring Boot's relaxed binding, so the one Docker image runs unchanged everywhere and no secret lives in the image or the repository (\req{UD-admin}). Fixed settings (Flyway on, schema validation, a two-thread scheduler) ship in the jar. The profiles are \code{demo} (seed data), \code{showcase} (with \code{demo}), \code{prod} (HTTPS from \code{OPENBENCH\_TLS\_KEYSTORE}; Flyway as \code{SPRING\_FLYWAY\_USER}), and \code{prod,proxy} (needs \code{OPENBENCH\_TRUSTED\_PROXIES}); \code{OPENBENCH\_INITIAL\_ADMIN\_*} creates the first Administrator, and \code{openbench.sign-in-throttle.*} sets the sign-in limit. Time is read only from one injected \code{java.time.Clock} bean set to the company zone, never from the no-argument \code{now()} methods, which an ArchUnit rule forbids; tests swap in a clock they move by hand to lapse an Objection Window or cross a Period boundary. All windows, Price Bands, and Periods are in the one company time zone (\req{LI-company}).
 
 \subsection{Testing Strategy}
 

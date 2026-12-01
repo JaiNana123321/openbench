@@ -10,6 +10,19 @@ On 2026-11-16 everything was updated from commit `7efcf2c`, all of it pending re
 
 On 2026-11-17 the design and the test cases were updated from commit `654f842` of `swe_csds393`, pushed there and still pending review. Design 1.2 (full edition) adds the withdraw rule of #27, how lines of one Request competing for the same capacity are held, and idle capacity for the Period to date in `TypeUtilization`. The test cases (still 0.4) name the build at `3010cb7`, where `dsh-utilization` runs in full and 89 cases pass in full. The short editions are unchanged.
 
+On 2026-11-30 everything was updated from commit `2228390` of `swe_csds393` to the final build, carrying in the differences logged on issue #17. All three documents are updated in both editions:
+
+- **SRS 0.6:**
+  - adds the requirement on the sign-in limit, `SE-signin` (printed SE-5 in the short edition, SE-7 in the full);
+  - marks `[Not in Release 1]` each requirement or part of one that the build lacks.
+- **Design 1.3:**
+  - describes the sign-in limit, the response headers, the `prod` and `prod,proxy` deployments, the first Administrator from the environment, the full route table, and the logging as built;
+  - marks what is designed but not built;
+  - brings the short edition, last changed at 1.1, up to date.
+- **Test cases 0.5:**
+  - name the build at `77b7f62`;
+  - add `adm-signin-limit` (TC-ADM-07), for 92 cases.
+
 They are the specification this code implements. Change a requirement, a design decision, or a term in `swe_csds393` first, then copy the changed file here; do not edit the copies in place.
 
 | Path | Contents |
@@ -17,12 +30,12 @@ They are the specification this code implements. Change a requirement, a design 
 | `../CONTEXT.md` | The shared vocabulary. Class, table, endpoint, and test names use these terms. |
 | `adr/` | Architecture decision records 0001 to 0007. 0005 to 0007 fix the module structure, the locking rules, and the allocator interface. |
 | `srs/OpenBench-SRS-short.pdf` | The submitted SRS: the 47 requirements in scope (41 Release 1, 6 marked `[Stretch]`). |
-| `srs/OpenBench-SRS.pdf` | The full SRS: all 158 requirements, the 12 use cases written out, the business rules, and the data dictionary. |
+| `srs/OpenBench-SRS.pdf` | The full SRS: all 159 requirements, the 12 use cases written out, the business rules, and the data dictionary. |
 | `design/OpenBench-Design-short.pdf` | The submitted design: each module's provided interface as Java signatures, the core schema, the API conventions. |
 | `design/OpenBench-Design.pdf` | The full design: operation tables, all seven scenarios, the schema of every module, and the endpoint-by-endpoint API table. |
 | `srs/sections/`, `design/sections/` | The LaTeX sources of both editions (full edition at the top level, short edition in `short/`), for searching. `main.tex` and `main-short.tex` give the section order; `macros.tex` defines the markup such as `\fr{Id}{text}` for a requirement and `\req{Id}` for a reference to one. |
 | `srs/figures/`, `design/figures/` | The PlantUML sources of every figure: the schema (`schema-*.puml`), class diagrams, state machines, and sequence diagrams. |
-| `test-cases/OpenBench-Test-Cases.pdf` | The Functional Test Case Descriptions: the test environment and test world, and 91 black-box test cases `TC-<area>-nn`, each naming the SRS requirements it verifies and the automated test that runs it. `OpenBench-Test-Cases-short.pdf` is the submitted edition; `Functional-Test-Case-Rubric.pdf` grades it. |
+| `test-cases/OpenBench-Test-Cases.pdf` | The Functional Test Case Descriptions: the test environment and test world, and 92 black-box test cases `TC-<area>-nn`, each naming the SRS requirements it verifies and the automated test that runs it. `OpenBench-Test-Cases-short.pdf` is the submitted edition; `Functional-Test-Case-Rubric.pdf` grades it. |
 | `test-cases/sections/cases/*.tex` | The test cases' sources, one file per SRS feature. Each case opens with `\begin{testcase}{key}{title}{requirements}`; the key, such as `drf-balance-boundary`, is the stable name automated tests use. `test-cases/README.md` explains the template. |
 | `research/allocation-concurrency-postgres.md` | The study behind ADR-0006: exclusion constraints, per-type locking, and the hourly Pool Capacity check in PostgreSQL 16 and Spring Boot 3. |
 | `demo1/Demo1-Rubric.pdf` | The grading rubric for Demo 1 on 2026-10-23. |

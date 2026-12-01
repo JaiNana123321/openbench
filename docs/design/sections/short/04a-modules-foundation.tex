@@ -10,17 +10,21 @@ Members records who the people are: Members, Teams, the assignable roles, the sk
 \field{Provided interface}
 \begin{lstlisting}[language=Java]
 interface MemberService {
-  Member createMember(NewMember cmd);                       // ADMIN; team required; initial password hashed
-  void deactivate(MemberId id);                             // ADMIN; cannot log in, no Shortlist
-  void moveToTeam(MemberId id, TeamId team);                // ADMIN
-  void grantRole(MemberId id, Role role);                   // ADMIN; MANAGER: the Team's previous Manager loses it (exactly one per Team)
-  void revokeRole(MemberId id, Role role);                  // ADMIN; refused if it would leave a Team with no Manager
-  Team createTeam(String name); void renameTeam(TeamId, String); void retireTeam(TeamId);  // ADMIN; retire refused while Members remain
+  MemberSummary createMember(NewMember cmd);                // ADMIN; team required; initial password hashed
+  MemberSummary deactivate(MemberId id);                    // ADMIN; cannot log in, no Shortlist
+  MemberSummary moveToTeam(MemberId id, TeamId team);       // ADMIN
+  MemberSummary grantRole(MemberId id, Role role);          // ADMIN; MANAGER: the Team's previous Manager loses it (exactly one per Team)
+  MemberSummary revokeRole(MemberId id, Role role);         // ADMIN; refused if it would leave a Team with no Manager
+  TeamOverview createTeam(String name); TeamOverview renameTeam(TeamId, String); TeamOverview retireTeam(TeamId);  // ADMIN; retire refused while Members remain
+  List<TeamOverview> teamOverview();                        // (read-only) ADMIN; Teams with retired flag, Manager, active-Member count
+  Page<AdminChange> changes(PageRequest page);              // (read-only) ADMIN; the admin_change record, newest first
   void updateSkills(MemberId id, Set<SkillId> skills);      // self
   void updateAvailability(MemberId id, List<DateRange> ranges);  // self or own Manager
   MemberProfile profile(MemberId id);                       // (read-only) self, own Manager, PLANNER, ADMIN
   MemberSummary summary(MemberId id);                       // (read-only, unscoped) name, Team, active, roles; for other modules' rules
   List<MemberSummary> roster(TeamId team);                  // (read-only) that Team's Manager, PLANNER, ADMIN
+  List<MemberSummary> lendable();                           // (read-only) MANAGER; active Members of every other Team, for a named Person line
+  Map<MemberId, MemberSummary> summaries(Collection<MemberId> ids); Map<MemberId, List<Skill>> skillsOf(Collection<MemberId> ids);  // (read-only, unscoped) bulk reads
   boolean isAvailable(MemberId id, DateRange window);       // (read-only) every day inside one range
   Set<MemberId> availableWithSkills(Set<SkillId> skills, DateRange window, TeamId excludeTeam); // (read-only) active Members only
   List<Skill> skills(); Skill addSkill(String name); void retireSkill(SkillId id);  // ADMIN for writes
@@ -29,12 +33,13 @@ interface MemberService {
   List<Team> teams();                                       // (read-only)
 }
 \end{lstlisting}
+A new Member's password has 8 to 72 UTF-8 bytes. At start-up, while no Member exists, not even an inactive one, \code{InitialAdminRunner} creates the first Administrator and its Team from the environment in one transaction (Section~\ref{sec:cross}).
 
 \field{Required interfaces}
-{\sloppy None. Members hashes passwords with the bcrypt \code{PasswordEncoder} bean of the \code{security} configuration.\par}
+{\sloppy None. Members hashes passwords with the bcrypt \code{PasswordEncoder} bean of the \code{security} configuration and reaches \code{security} only through the \code{MemberAccessChanged} event.\par}
 
 \field{Data owned}
-\code{team}, \code{member}, \code{member\_role}, \code{skill}, \code{member\_skill}, \code{availability\_range}.
+\code{team}, \code{member}, \code{member\_role}, \code{skill}, \code{member\_skill}, \code{availability\_range}, and \code{admin\_change}, insert only.
 
 \field{Invariants}
 \begin{itemize}
@@ -44,7 +49,7 @@ interface MemberService {
 \end{itemize}
 
 \field{Failure behavior}
-{\sloppy A refusal is a \code{RuleViolation} with one of the codes \code{USERNAME\_TAKEN}, \code{TEAM\_RETIRED}, \code{TEAM\_NEEDS\_MANAGER}, \code{LAST\_ADMINISTRATOR}, \code{MEMBER\_INACTIVE}, \code{TEAM\_NAME\_TAKEN}, \code{TEAM\_NOT\_EMPTY}, \code{SKILL\_RETIRED}, \code{SKILL\_NAME\_TAKEN}, or \code{RANGE\_INVALID}; the transaction rolls back whole, and the code reaches the client in the \code{problem+json} body (Section~\ref{sec:cross}). Unknown ids raise \code{NotFoundException}, and so does an object outside the caller's scope (404); acting on a visible object without the right to do so raises \code{ForbiddenException}.\par}
+{\sloppy A refusal is a \code{RuleViolation} with one of the codes \code{USERNAME\_TAKEN}, \code{EMAIL\_TAKEN}, \code{TEAM\_RETIRED}, \code{TEAM\_NEEDS\_MANAGER}, \code{LAST\_ADMINISTRATOR}, \code{MEMBER\_INACTIVE}, \code{TEAM\_NAME\_TAKEN}, \code{TEAM\_NOT\_EMPTY}, \code{SKILL\_RETIRED}, \code{SKILL\_NAME\_TAKEN}, or \code{RANGE\_INVALID}, and a password outside 8 to 72 bytes is \code{VALIDATION\_FAILED}; the transaction rolls back whole, and the code reaches the client in the \code{problem+json} body (Section~\ref{sec:cross}). Unknown ids raise \code{NotFoundException}, and so does an object outside the caller's scope (404); acting on a visible object without the right to do so raises \code{ForbiddenException}.\par}
 
 % =====================================================================================================
 \modulespec{Inventory}{inventory}{inventory}
@@ -70,6 +75,8 @@ interface InventoryQueries {                                // all read-only
   List<Resource> instancesOf(ResourceTypeId id);           // unretired
   int poolCapacity(ResourceTypeId id);                      // sum of units of unretired Resources
   List<Resource> search(ResourceFilter f);                  // by type, attribute value; free-for-window answered by Allocation
+  Resource resource(ResourceId id);                         // (unscoped) one Resource, retired or not
+  Set<ResourceTypeId> typesOwnedBy(MemberId owner);         // (unscoped) types of which the owner has an in-service Resource
 }
 interface ReductionGuard {                                   // port declared here, implemented in allocation
   Optional<Instant> earliestHourExceeding(ResourceTypeId type, Optional<ResourceId> instance, int newUnits, Instant from);
@@ -104,13 +111,18 @@ Settings holds every Capacity Planner setting as data and logs every change. Oth
 \begin{lstlisting}[language=Java]
 interface SettingsService {
   PlannerSettings current();                                // (read-only) typed snapshot, see below
-  void update(SettingChange change);                        // PLANNER; writes setting_change(actor, key, old, new, at)
+  PlannerSettings update(SettingChange change);             // PLANNER; writes setting_change(actor, key, old, new, at); returns the new snapshot
   List<Period> periods();                                   // (read-only) past and planned Periods
+  Page<SettingChangeEntry> changes(PageRequest page);       // (read-only) PLANNER; the change log, newest first
+  Map<TeamId, Credits> plannedGrants(PeriodId period);      // (read-only) PLANNER; each Team's Grant for that Period
+  List<ServiceTier> tiers(ResourceTypeId type);             // (read-only) any Member; a Metered type's tiers, for the Draft editor
 }
 record PlannerSettings(Period currentPeriod, int objectionWindowWorkingDays, Credits dayRate,
                        BigDecimal priorityPremium, Map<ResourceTypeId, TypePricing> pricing,
-                       Map<TeamTypeKey, Integer> quotas, Map<TeamId, Credits> grants) {}
-record TypePricing(Credits unitPrice, List<PriceBand> bands, RefundSchedule refundSchedule, Duration bumpCutoff) {}
+                       Map<TeamTypeKey, Integer> quotas, Map<TeamId, Credits> grants, int periodMonths) {}
+record TypePricing(Credits unitPrice, List<PriceBand> bands, RefundSchedule refundSchedule, Duration bumpCutoff,
+                   List<ServiceTier> tiers, BigDecimal surchargeRate) {}   // bumpCutoff null: none; surchargeRate 0: off
+record ServiceTier(ServiceTierId id, String name, BigDecimal premium) {}  // Metered only; premium >= 1
 \end{lstlisting}
 \code{SettingChange} is a sealed interface with one record per kind of setting, so \code{update} is one entry point with typed arguments.
 \begin{lstlisting}[language=Java]
@@ -123,6 +135,8 @@ sealed interface SettingChange {      // every record below implements SettingCh
   record Refunds(ResourceTypeId type, RefundSchedule schedule) {}
   record BumpCutoff(ResourceTypeId type, Duration cutoff) {}
   record Quota(TeamId team, ResourceTypeId type, Optional<Integer> maxUnits) {}   // empty: no Quota
+  record Tiers(ResourceTypeId type, List<ServiceTier> tiers) {}    // the whole list: an id edits, no id adds, one left out is removed
+  record Surcharge(ResourceTypeId type, BigDecimal rate) {}         // 0 turns it off
 }
 record Period(PeriodId id, LocalDate startsOn, LocalDate endsOn, Optional<PeriodId> previous) {}
 record PriceBand(Set<DayOfWeek> weekdays, LocalTime start, LocalTime end, BigDecimal multiplier) {}  // end exclusive
@@ -133,7 +147,7 @@ record RefundSchedule(List<RefundStep> steps) {}      record RefundStep(Duration
 {\sloppy \module{Inventory}: \code{InventoryQueries.type}. \module{Members}: no call.\par}
 
 \field{Data owned}
-\code{period}, \code{grant\_plan}, \code{type\_pricing}, \code{price\_band}, \code{refund\_step}, \code{quota}, \code{planner\_setting}, \code{setting\_change}.
+\code{period}, \code{grant\_plan}, \code{type\_pricing}, \code{service\_tier}, \code{price\_band}, \code{refund\_step}, \code{quota}, \code{planner\_setting}, \code{setting\_change}.
 
 \field{Invariants}
 \begin{itemize}
@@ -144,7 +158,7 @@ record RefundSchedule(List<RefundStep> steps) {}      record RefundStep(Duration
 \end{itemize}
 
 \field{Failure behavior}
-{\sloppy A refused change is a \code{RuleViolation} with one of the codes \code{VALUE\_OUT\_OF\_RANGE}, \code{PERIOD\_STARTED}, \code{CLASS\_MISMATCH}, \code{BAND\_INVALID}, \code{BANDS\_OVERLAP}, or \code{REFUND\_STEP\_TOO\_HIGH}; the change and its log row roll back together. \code{update} locks the changed row before reading the old value, so concurrent edits of one setting are serialized and each logged old value is the one replaced.\par}
+{\sloppy A refused change is a \code{RuleViolation} with one of the codes \code{VALUE\_OUT\_OF\_RANGE}, \code{PERIOD\_STARTED}, \code{CLASS\_MISMATCH}, \code{BAND\_INVALID}, \code{BANDS\_OVERLAP}, \code{REFUND\_STEP\_TOO\_HIGH}, \code{UNIT\_PRICE\_REQUIRED}, \code{TIER\_IN\_USE}, or \code{VALIDATION\_FAILED}; the change and its log row roll back together. \code{update} first takes one transaction-scoped advisory lock for all of Settings (\code{pg\_advisory\_xact\_lock}) before reading the old value, so concurrent changes are serialized and each logged old value is the one replaced.\par}
 
 % =====================================================================================================
 \modulespec{Notifications}{notifications}{notifications}
@@ -155,7 +169,7 @@ Notifications tells a Member, inside the application, that something concerning 
 \field{Provided interface}
 \begin{lstlisting}[language=Java]
 interface Notifier { void notify(MemberId to, NotificationKind kind, String text, String link); }
-interface NotificationQueries { List<Notification> unread(MemberId me); void markRead(NotificationId id); }
+class NotificationService implements Notifier {             // also the queries: Page<Notification> unread(PageRequest p); Notification markRead(NotificationId id)
 interface Delivery { void deliver(Notification n); }         // InAppDelivery (row only); EmailDelivery is Stretch
 \end{lstlisting}
 

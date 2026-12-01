@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import edu.cwru.openbench.PostgresTest;
 import edu.cwru.openbench.TestData;
+import edu.cwru.openbench.Verifies;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * of its own, and the Clock stands still, so the waits are exact.
  */
 @DisplayName("Sign-in throttling: 429 SIGN_IN_THROTTLED after five failures")
+@Verifies("adm-signin-limit")
 @ExtendWith(OutputCaptureExtension.class)
 class SignInThrottleTest extends PostgresTest {
 

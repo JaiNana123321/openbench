@@ -21,14 +21,14 @@ Figure~\ref{fig:schema-core} shows the tables of the core modules grouped by own
 
 {\footnotesize
 \begin{itemize}
-\item \module{Members}: \code{team} (Team); \code{member} (Member, login identity); \code{member\_role} (Granted roles); \code{skill} (Skill list); \code{member\_skill} (A Member's skills); \code{availability\_range} (Days a Member may be lent).
+\item \module{Members}: \code{team} (Team); \code{member} (Member, login identity); \code{member\_role} (Granted roles); \code{skill} (Skill list); \code{member\_skill} (A Member's skills); \code{availability\_range} (Days a Member may be lent); \code{admin\_change} (Administrator change record).
 \item \module{Inventory}: \code{resource\_type} (Resource Type; the row \code{AllocationLock} locks); \code{resource\_type\_\allowbreak attribute} (Attribute definitions); \code{resource} (Exclusive instance or Metered unit source); \code{resource\_attribute\_\allowbreak value} (Attribute values).
-\item \module{Settings}: \code{period} (Period); \code{grant\_plan} (Grant per Team and Period); \code{type\_pricing} (Unit Price, bump cutoff); \code{price\_band} (Price Band); \code{refund\_step} (Refund Schedule step); \code{quota} (Quota per Team and Metered type); \code{planner\_setting} (Single-valued settings); \code{setting\_change} (Setting change log).
+\item \module{Settings}: \code{period} (Period); \code{grant\_plan} (Grant per Team and Period); \code{type\_pricing} (Unit Price, bump cutoff, surcharge rate); \code{service\_tier} (Service tier of a Metered type); \code{price\_band} (Price Band); \code{refund\_step} (Refund Schedule step); \code{quota} (Quota per Team and Metered type); \code{planner\_setting} (Single-valued settings); \code{setting\_change} (Setting change log).
 \item \module{Requests}: \code{request} (Request); \code{request\_line} (Request Line, locked Quote); \code{suggestion} (Suggestion); \code{request\_event} (State history).
 \item \module{Allocation}: \code{exclusive\_occurrence} (One occurrence on one instance); \code{metered\_allocation} (Units over a window); \code{waitlist\_entry} (A waiting Required line); \code{candidate} (Shortlist entry); \code{approval} (Approval of a Candidate); \code{loan} (Loan).
 \item \module{Ledger}: \code{account} (Account); \code{transaction} (Grant, Charge, Earning, Refund); \code{held\_credit} (Held credits per line on Hold); \code{period\_close} (Expired and closing credits).
 \item \module{Notifications}: \code{notification} (In-app notification).
-\item \module{Dashboard} (views; owns no table): \code{v\_type\_hours} (Allocated and available hours per type and day); \code{v\_team\_credits} (Credits per Team and Period by kind, expired amount); \code{v\_waiting} (Waiting lines per type).
+\item \module{Dashboard} (views; owns no table): \code{v\_type\_hours} (Allocated spans per type, with capacity and owners); \code{v\_team\_credits} (Credits per Team and Period by kind, expired amount); \code{v\_waiting} (Waiting lines per type); \code{v\_metered\_usage} (Requested and used units per Allocated Metered row; Stretch).
 \end{itemize}
 }
 
@@ -44,6 +44,7 @@ ALTER TABLE exclusive_occurrence ADD CONSTRAINT exclusive_occurrence_no_overlap 
 ALTER TABLE loan ADD CONSTRAINT loan_one_at_a_time EXCLUDE USING gist
   (member_id WITH =, daterange(starts_on, ends_on, '[]') WITH &&);
 REVOKE UPDATE, DELETE ON transaction, request_event, setting_change FROM openbench_app;
+REVOKE UPDATE, DELETE ON admin_change FROM openbench_app;     -- added with admin_change
 \end{lstlisting}
 
 \paragraph{No overlapping allocation, no double Loan.} A row with the same Resource as a live row and an overlapping window is rejected. The second constraint keeps a Person in at most one Loan at a time on every code path, with no exception for \code{ended\_early}, which only marks that an Earning correction was posted. Only HELD and ALLOCATED rows take part in the first constraint; RELEASED, BUMPED, and EXPIRED rows stay as history and block nothing.

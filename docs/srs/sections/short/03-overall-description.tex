@@ -38,7 +38,7 @@ Administrator & 1--2 IT people. The Administrator manages Members and Teams, ass
 \subsection{Operating Environment}
 
 \begin{itemize}
-  \item \textbf{Server:} one on-site server with one Java~25 (Spring Boot) process, packed into a Docker image. The process handles the REST API and serves the compiled front end as static files. An nginx reverse proxy is placed in front of the server if TLS termination is required.
+  \item \textbf{Server:} one on-site server with one Java~25 (Spring Boot) process, packed into a Docker image. The process handles the REST API and serves the compiled front end as static files. An nginx reverse proxy may be placed in front of the process to terminate TLS; without it, the process serves HTTPS itself.
   \item \textbf{Database:} PostgreSQL~16 for production use, and PostgreSQL~16 in a container started by the test suite (Testcontainers) for test automation, with the same schema migrations.
   \item \textbf{Clients:} latest versions of Chrome, Firefox, Safari, and Edge. No mobile view is present.
   \item \textbf{Organization:} one firm in one time zone. All windows, Price Bands, and Periods are expressed in that time zone.
@@ -56,7 +56,7 @@ Administrator & 1--2 IT people. The Administrator manages Members and Teams, ass
 
 \subsection{User Documentation}
 
-\ud{guide}{A brief guide consisting of one page per role, available within the application. This guide explains how to create a Request, understand a Quote and the Available Balance, approve a Loan, Release a line, and view a Statement.}
+\ud{guide}{A brief guide consisting of one page per role, available within the application. This guide explains how to create a Request, understand a Quote and the Available Balance, approve a Loan, Release a line, and view a Statement. \notinrelease{} Delivery inside the application: Release~1 delivers the guide as the user's manual of the final deliverable.}
 \ud{admin}{An installation and configuration guide covering the Docker image, database configuration, creation of the first Administrator, and the Capacity Planner settings along with their example defaults.}
 \ud{help}{Help text for each field of each Capacity Planner setting and each column of the Draft Request screen.}
 

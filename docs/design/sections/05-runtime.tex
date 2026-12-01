@@ -149,7 +149,7 @@ Each scenario has one sequence diagram with numbered messages named after the op
 \item \code{ApprovalDriven.decide} checks the actor (the Candidate's Manager, or after escalation a Capacity Planner), re-checks the Candidate's eligibility, and records Approved.
 \item If a Required line is still unsatisfied, the Request stays Pending. Otherwise \code{allocate} re-runs \code{evaluateAll} under the locks; an approved Candidate who is no longer eligible (unavailable on a day, or in an overlapping Loan) makes the line UNSATISFIABLE(NOT\_A\_CANDIDATE).
 \item Unfit or unaffordable Optional lines, and Optional Matched lines refused with no Candidate left, are Dropped with a reason; an Optional Matched line still awaiting approval stays open; \code{Allocator.commit} turns HELD rows into ALLOCATED; \code{LedgerService.commitCharges} turns held credits into Charges equal to the locked Quotes, granted credits first.
-\item \code{MatchedAllocator.commit} forms the Loans of the approved Matched lines, and \code{LedgerService.postEarning} credits each lending Team the Day Rate times the person-days, once per Loan from \code{AllocationQueries.loansFor(line)}; the Request is Allocated, \code{record} logs it, and \code{Notifier} tells the Manager, the Persons, and the lending Managers.
+\item \code{MatchedAllocator.commit} forms the Loans of the approved Matched lines, and \code{LedgerService.postEarning} credits each lending Team the Day Rate times the person-days, once per Loan from \code{AllocationQueries.loansFor(line)}; the Request is Allocated, \code{record} logs it, and \code{Notifier} tells the Manager and the Persons; the lending Managers' Earning notice is \notinrelease.
 \end{enumerate}
 \par\textbf{Failure branches.}
 \begin{itemize}
@@ -158,7 +158,7 @@ Each scenario has one sequence diagram with numbered messages named after the op
 \item The Balance no longer covers the Required Charges (after a rollover or an Earning correction while Pending): \code{toWaiting} runs instead with reason \code{INSUFFICIENT\_BALANCE}; the approval is kept.
 \item The approval is the last of an open Optional line of an Allocated Request: \code{decideApproval} calls \code{MatchedAllocator.commit} and \code{postEarning} for that line alone, in this transaction; nothing else changes (\req{Matched.Loan.Form}).
 \item The actor may not decide this approval: \code{ForbiddenException}.
-\item A Required line is still waitlisted: the Request stays Pending until the line is filled (S6) or the window lapses (S4).
+\item A Required line is still waitlisted, or has no Hold and does not fit: the Request stays Pending until the line is filled (S6) or the window lapses (S4). A Bump here is \notinrelease: Bumps happen only at submission (S5).
 \end{itemize}
 
 % ------------------------------------------------------------------------ S3

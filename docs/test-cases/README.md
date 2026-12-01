@@ -2,8 +2,8 @@
 
 Two editions, as for the SRS and the design document:
 
-- **Full** (`main.tex` → `OpenBench-Test-Cases.pdf`): every test case, 91 of them. The reference.
-- **Short** (`main-short.tex` → `OpenBench-Test-Cases-short.pdf`): the submission. The same introduction, environment, approach, and glossary; only the 63 High priority cases and the 5 Low priority cases of the Stretch requirements, which cover every requirement. The 23 Medium priority cases keep their numbers, so the short edition's numbers skip them, and each area ends with an "In the full edition only" line listing them; a `\TC{key}` reference to one of them links there.
+- **Full** (`main.tex` → `OpenBench-Test-Cases.pdf`): every test case, 92 of them. The reference.
+- **Short** (`main-short.tex` → `OpenBench-Test-Cases-short.pdf`): the submission. The same introduction, environment, approach, and glossary; only the 64 High priority cases and the 5 Low priority cases of the Stretch requirements, which cover every requirement. The 23 Medium priority cases keep their numbers, so the short edition's numbers skip them, and each area ends with an "In the full edition only" line listing them; a `\TC{key}` reference to one of them links there.
 
 Graded by `Functional-Test-Case-Rubric.pdf` (completeness of test cases 40, organization 20, clarity and detail 30, introductory material 10).
 
@@ -34,7 +34,7 @@ Each `sections/cases/NN-<feature>.tex` sets its area code with `\tcarea{DRF}` an
 \end{testcase}
 ```
 
-Test cases are numbered `TC-<area>-nn` in order within their area; refer to one with `\TC{key}`, never by its printed number. The third argument is the only record of coverage: `tools/gen_trace.py` reads it, together with the `\fr` lines of `../srs/sections/short/04-system-features.tex`, and builds the matrix of Appendix A, marking every requirement without a test case "Not covered" in red. It warns on stderr when a test case names an identifier that is not in the SRS short edition (a typo, or a full-edition identifier such as `Draft.Line.Validate` that the automated tests also use). `\req{Id}` links to the requirement's row of the matrix.
+Test cases are numbered `TC-<area>-nn` in order within their area; refer to one with `\TC{key}`, never by its printed number. The third argument is the only record of coverage: `tools/gen_trace.py` reads it, together with the `\fr` lines of `../srs/sections/short/04-system-features.tex`, and builds the matrix of Appendix A, marking every requirement without a test case "Not covered" in red. It warns on stderr when a test case names an identifier that is not in the SRS short edition (a typo, or a full-edition identifier such as `Draft.Line.Validate` that the automated tests also use). SRS Section 6 is out of scope except for the requirements listed in the Makefile's `SECTION6` (now `SE-signin`, tested by `adm-signin-limit`): `gen_trace.py --section6` accepts them and lists them after the functional requirements. `\req{Id}` links to the requirement's row of the matrix.
 
 The short edition is never edited by hand: `tools/gen_short.py` copies each `sections/cases/NN-<feature>.tex` into `build/short/cases/`, replacing every Medium priority test case with `\tcomitted{key}{Title}` (which keeps the numbering) and ending the area with `\tcomittedlist`. Every test case therefore needs a `Priority` field; the generator stops if one has none. A new High or Low case appears in both editions; a new Medium case only in the full edition. If the number of cases of a priority changes, update the counts in `sections/short/04-test-cases.tex` and at the top of this file.
 
@@ -54,4 +54,4 @@ nix develop path:nix -c make -C docs/test-cases tbd      # placeholders left
 nix develop path:nix -c make -C docs/test-cases clean
 ```
 
-`longtable` is pinned to v4.13, as in the other documents. The built PDFs beside the Makefile are tracked; rebuild and commit it with the sources.
+`longtable` is pinned to v4.13, as in the other documents. Inside a test case, `macros.tex` patches longtable's start check to measure the whole case rather than its first row, so a case that does not fit the rest of a page starts on the next one instead of breaking before its title. The built PDFs beside the Makefile are tracked; rebuild and commit it with the sources.

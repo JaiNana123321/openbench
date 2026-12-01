@@ -200,7 +200,7 @@ Each use case records its actors, trigger, preconditions, postconditions, flows,
 \item Lending Manager opens Approvals; system lists the request with requesting Team, Person, window, Earning, and time left.
 \item Lending Manager chooses Approve.
 \item System records the approval and marks the Candidate Approved.
-\item This was the last Required approval; system commits the Holds, posts the Charges at the locked Quotes, forms the Loans, posts the Earnings, drops any Optional line that cannot be satisfied, moves the Request to Allocated, and notifies the requesting Manager, the lending Managers, and the Persons.
+\item This was the last Required approval; system commits the Holds, posts the Charges at the locked Quotes, forms the Loans, posts the Earnings, drops any Optional line that cannot be satisfied, moves the Request to Allocated, and notifies the requesting Manager, the lending Managers \notinrelease{}, and the Persons.
 \end{enumerate}}
 \ucfield{Alternative Flows}{\ucflow{6.1}{Refuse}
 \begin{enumerate}
@@ -210,7 +210,7 @@ Each use case records its actors, trigger, preconditions, postconditions, flows,
 \ucflow{6.2}{Not the last approval}
 \begin{enumerate}\item Other Required approvals are outstanding; the Request stays Pending with its Holds.\end{enumerate}
 \ucflow{6.3}{Optional line approved after allocation}
-\begin{enumerate}\item The line is Optional and the Request is already Allocated; system forms the Loan and posts the Earning now, in one transaction, and notifies the Person and both Managers.\end{enumerate}}
+\begin{enumerate}\item The line is Optional and the Request is already Allocated; system forms the Loan and posts the Earning now, in one transaction, and notifies the Person and the requesting Manager; \notinrelease{} the notice to the lending Manager.\end{enumerate}}
 \ucfield{Exceptions}{\ucflow{6.0.E.1}{Objection Window lapsed}
 \begin{enumerate}\item The approval arrives after the lapse; system shows the request as escalated and routes the decision to the Capacity Planner (\UC{escalate}).\end{enumerate}
 \ucflow{6.0.E.2}{Own Team}
@@ -371,7 +371,7 @@ Each use case records its actors, trigger, preconditions, postconditions, flows,
 \ucfield{Exceptions}{\ucflow{11.0.E.1}{Invalid setting}
 \begin{enumerate}\item Overlapping bands or a Refund step of 100\% or more; system refuses and names the field.\end{enumerate}
 \ucflow{11.0.E.2}{Missing Grant}
-\begin{enumerate}\item A Team has no Grant set when the Period starts; system posts a Grant of zero and notifies the Capacity Planner.\end{enumerate}}
+\begin{enumerate}\item A Team has no Grant set when the Period starts; system posts a Grant of zero and notifies the Capacity Planner. \notinrelease{} The Grant of zero and the notice to the Capacity Planner: the rollover posts no Grant for that Team, and its Manager still gets the rollover notice.\end{enumerate}}
 \ucfield{Includes}{None}
 \ucfield{Priority}{High}
 \ucfield{Frequency of Use}{Once per Period plus occasional adjustments.}

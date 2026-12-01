@@ -1,11 +1,11 @@
 % 09-evolution.tex — OpenBench Software Design Document, short edition (condensed from sections/09-evolution.tex on 2026-10-05).
 \section{Maintenance and Evolution}\label{sec:evo}
 
-Release~1 is fixed. Stretch items are built only if time allows, and Future items have no requirements yet. For each of them, and for the operational changes a successful deployment would bring, the design names the one place it lands, so none of them is a precondition for Release~1 and none changes the dependency direction of Section~\ref{sec:arch}.
+Release~1 is fixed. Three Stretch features, service tiers, the demand surcharge, and usage recording, were built after it, each where its row below placed it; email notifications remain a Stretch extension point, and Future items have no requirements yet. For each of them, and for the operational changes a successful deployment would bring, the design names the one place it lands, so none of them is a precondition for Release~1 and none changes the dependency direction of Section~\ref{sec:arch}.
 
 \subsection{Extension Points}
 
-Table~\ref{tab:evo-extensions} covers every Stretch and Future item of the SRS scope table plus two operational changes. Most rows add a class or a column behind an interface that already exists; the longer edition also lists, for each row, what does not change.
+Table~\ref{tab:evo-extensions} covers every Stretch and Future item of the SRS scope table plus two operational changes. Most rows add a class or a column behind an interface that already exists; the first three describe what was built. The longer edition also lists, for each row, what does not change.
 
 {\footnotesize\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.08}
 \begin{longtable}{@{}L{0.27\textwidth}L{0.08\textwidth}L{0.17\textwidth}L{\dimexpr0.48\textwidth-6\tabcolsep\relax}@{}}
@@ -22,9 +22,9 @@ Table~\ref{tab:evo-extensions} covers every Stretch and Future item of the SRS s
 \endfoot
 \bottomrule
 \endlastfoot
-Service tiers and preemption on Metered pools (\req{Metered.Tier.Define}, \req{Metered.Tier.Bump}) & Stretch & \module{Allocation}, \module{Ledger}, \module{Settings}, \module{Requests} & \code{MeteredAllocator} also implements \code{Bumpable}; a tier premium multiplies the Unit Price in \code{Pricing.quote} as the priority premium does; tiers per type become settings; \code{request\_line} gains a tier. The lifecycle, which already asks \code{AllocatorRegistry} for \code{Bumpable}, does not change \\
-Demand surcharge (\req{Ledger.Surcharge}) & Stretch & \module{Requests}, \module{Ledger}, \module{Settings} & \module{Requests} reads the requested window's fullness from \code{AllocationQueries} and passes it into \code{Pricing.quote} as an extra input; one multiplier inside \code{quote}. \code{Pricing} stays pure and \module{Ledger} never calls \module{Allocation} \\
-Actual usage recording and comparison (\req{Metered.Usage.Record}, \req{Metered.Usage.Compare}, \req{Dashboard.Usage}) & Stretch & \module{Allocation}, \module{Dashboard} & a \code{used\_units} column on \code{metered\_allocation}, written by a new Resource Owner operation in \module{Allocation}; one \module{Dashboard} view comparing requested and used units. \module{Ledger} is untouched \\
+Service tiers and preemption on Metered pools (\req{Metered.Tier.Define}, \req{Metered.Tier.Bump}) & Stretch, built & \module{Allocation}, \module{Ledger}, \module{Settings}, \module{Requests} & \code{service\_tier} rows per Metered type, ranked by premium; the premium, locked at submission, multiplies the Quote as the priority premium does; \code{MeteredAllocator} implements \code{Bumpable}, Bumping whole lines of lower tiers outside the bump cutoff \\
+Demand surcharge (\req{Ledger.Surcharge}) & Stretch, built & \module{Requests}, \module{Ledger}, \module{Settings}, \module{Allocation} & \module{Requests} passes \code{AllocationQueries.peakFill} into \code{Pricing.quote}, which multiplies the line by $1 + \textit{rate} \times \textit{fill}$; \module{Ledger} never calls \module{Allocation} \\
+Actual usage recording and comparison (\req{Metered.Usage.Record}, \req{Metered.Usage.Compare}, \req{Dashboard.Usage}) & Stretch, built & \module{Allocation}, \module{Dashboard} & \code{used\_units} on \code{metered\_allocation}, set by \code{UsageService.recordUsage} once the Period has ended; the view \code{v\_metered\_usage} compares requested and used units. \module{Ledger} is untouched \\
 Email notifications (\req{CI-inapp}) & Stretch & \module{Notifications}, \module{Settings} & \code{EmailDelivery} implements \code{Delivery} and sends after commit; SMTP settings become settings the Administrator edits. No caller of \code{Notifier} changes \\
 Demand analytics on declined Suggestions & Future & \module{Dashboard} & one view over Declined \code{suggestion} rows per Period; Suggestions keep their original ask and are never deleted \\
 Person consent (lifts \req{LI-consent}) & Future & \module{Allocation} & \code{MatchedAllocator.select} first creates a consent approval addressed to the Person, then the Manager's; \code{approval} gains a kind \\
@@ -43,7 +43,7 @@ A new Allocation Class (\req{QA-extensible}, \req{CO-plugin}) & Oper\-ational & 
 \end{longtable}
 }
 
-\textbf{One dependency added during design.} \module{Ledger} calls \module{Notifications} to tell each Manager about Period rollover and mid-Period Grants; \module{Notifications} sits in the bottom layer, so the dependency rule still holds and the ArchUnit test allows it.
+\textbf{Two dependencies added.} During design, \module{Ledger} came to call \module{Notifications} to tell each Manager about Period rollover and mid-Period Grants (the mid-Period notice is \notinrelease); \module{Notifications} sits in the bottom layer, so the dependency rule still holds and the ArchUnit test allows it. During the build, \module{Members} came to publish \code{MemberAccessChanged}, on which \code{security} ends sessions.
 
 \subsection{Assumptions That Would Break the Design}
 
