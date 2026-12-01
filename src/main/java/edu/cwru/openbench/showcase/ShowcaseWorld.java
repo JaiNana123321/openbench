@@ -59,7 +59,9 @@ import org.springframework.stereotype.Component;
  * Request, a Pending Request awaiting Oscar's approval, and three Suggestions. It also prepares the
  * storyline: Microscope 1 and 8 GPU units stay free on Day D, Rita stays available on D, and
  * Research's standard Request "Live-cell imaging" holds Microscope 1 on D+7 10:00-12:00 for Alice's
- * Priority line to Bump.
+ * Priority line to Bump. Last come two of Alice's Drafts, so that no window is typed on stage:
+ * "Imaging study" with its Microscope 1 and GPU lines on D, to which she adds the Person line, and
+ * "Urgent imaging" with Microscope 1 on D+7, on which she turns Priority on.
  *
  * <p>Day D is computed as V1003 computes it: the first Wednesday at least 14 days after today, in the
  * company zone, from the injected Clock. Runs only when no Request exists; otherwise it logs that it
@@ -172,6 +174,15 @@ class ShowcaseWorld implements ApplicationRunner {
         LocalDate annotation = days.weekdayFrom(loanDay.plusDays(2));
         lend("bob", "Dataset annotation", world.statistics, annotation, annotation, world.dave, null, null);
 
+        // Alice's two Drafts, last so the history keeps its ids, so that no window is typed on stage
+        // (#43): she adds the Person line to "Imaging study" and submits it (step 1), and turns Priority
+        // on for "Urgent imaging" and submits it (step 3).
+        draft("alice", "Imaging study",
+                world.exclusive(world.microscope1, days.at(d, 10), days.at(d, 12)),
+                world.metered(world.gpu, 8, days.at(d, 13), days.at(d, 17)));
+        draft("alice", "Urgent imaging",
+                world.exclusive(world.microscope1, days.at(d.plusDays(7), 10), days.at(d.plusDays(7), 12)));
+
         // The summary, one line per Request in its final state (scripts/demo-reset.sh prints it).
         for (Made request : made) {
             RequestState state = as(request.manager(), actor -> lifecycle.detail(actor, request.id()).request().state());
@@ -194,19 +205,31 @@ class ShowcaseWorld implements ApplicationRunner {
     /** A Draft of the Manager's Team with these lines, submitted; it must end in {@code expected}. */
     private Created submit(String manager, String name, RequestState expected, NewLine... lines) {
         Created created = as(manager, actor -> {
-            RequestId id = requests.create(actor).id();
-            List<RequestLineId> added = new ArrayList<>();
-            for (NewLine line : lines) {
-                added.add(requests.addLine(actor, id, line).id());
-            }
-            RequestState state = lifecycle.submit(actor, id).state();
-            return new Created(id, added, state);
+            Created draft = create(actor, lines);
+            return new Created(draft.id(), draft.lines(), lifecycle.submit(actor, draft.id()).state());
         });
         made.add(new Made(name, created.id(), manager));
         log.info("event=showcase_submitted name=\"{}\" request={} manager={} state={}", name, created.id().value(),
                 manager, created.state());
         require(created.id(), name, created.state(), expected);
         return created;
+    }
+
+    /** A Draft of the Manager's Team with these lines, left for the demo to finish and submit. */
+    private void draft(String manager, String name, NewLine... lines) {
+        Created created = as(manager, actor -> create(actor, lines));
+        made.add(new Made(name, created.id(), manager));
+        log.info("event=showcase_draft name=\"{}\" request={} manager={} lines={}", name, created.id().value(), manager,
+                created.lines().size());
+    }
+
+    private Created create(Actor actor, NewLine... lines) {
+        RequestId id = requests.create(actor).id();
+        List<RequestLineId> added = new ArrayList<>();
+        for (NewLine line : lines) {
+            added.add(requests.addLine(actor, id, line).id());
+        }
+        return new Created(id, added, RequestState.DRAFT);
     }
 
     /**

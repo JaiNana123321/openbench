@@ -104,14 +104,17 @@ class ShowcaseWorldTest {
         long microscopy = id("SELECT id FROM skill WHERE name = 'Microscopy'");
         long ritaId = id("SELECT id FROM member WHERE username = 'rita'");
 
-        // The history: 13 Requests across the three Teams; Oscar has Research's approval to decide;
-        // Ben's Suggestion waits for Alice.
+        // The history: 13 Requests across the three Teams, then Alice's two Drafts (#43); Oscar has
+        // Research's approval to decide; Ben's Suggestion waits for Alice.
         mvc.perform(get("/api/requests").with(erin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(13))
+                .andExpect(jsonPath("$.totalElements").value(15))
                 .andExpect(jsonPath("$.content[*].state", hasItem("ALLOCATED")))
                 .andExpect(jsonPath("$.content[*].state", hasItem("WAITING")))
-                .andExpect(jsonPath("$.content[*].state", hasItem("PENDING")));
+                .andExpect(jsonPath("$.content[*].state", hasItem("PENDING")))
+                .andExpect(jsonPath("$.content[*].state", hasItem("DRAFT")));
+        assertThat(id("SELECT count(*) FROM request WHERE state = 'DRAFT'")).isEqualTo(2);
+        assertThat(id("SELECT max(id) FROM request WHERE state <> 'DRAFT'")).isEqualTo(13);
         mvc.perform(get("/api/approvals").with(oscar))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].candidateName").value("Dave Kim"))
@@ -120,23 +123,24 @@ class ShowcaseWorldTest {
         mvc.perform(get("/api/suggestions/team").with(alice))
                 .andExpect(jsonPath("$.content[*].memberName", contains("Ben Ortiz")));
 
-        // 1. Alice's mixed Request "Imaging study": Pending with Holds; Rita is the only Candidate.
-        long imaging = createDraft(alice);
+        // 1. Alice's mixed Request "Imaging study", seeded as a Draft with its Microscope 1 and GPU lines:
+        // she adds the Person line and submits; Pending with Holds; Rita is the only Candidate.
+        long imaging = draftWithLineAt(platform, microscope1, at(d, 10));
+        long microscopeLine = id("SELECT id FROM request_line WHERE request_id = %d AND type_id = %d"
+                .formatted(imaging, microscope));
+        long gpuLine = id("SELECT id FROM request_line WHERE request_id = %d AND type_id = %d AND units = 8"
+                .formatted(imaging, gpu));
+        assertThat(id("SELECT count(*) FROM request_line WHERE request_id = " + imaging)).isEqualTo(2);
         long personLine = addLine(alice, imaging, """
                 {"typeId": %d, "quantity": 1, "start": "%s", "end": "%s", "skills": [%d]}"""
                 .formatted(person, midnight(d), midnight(d.plusDays(1)), microscopy));
-        long microscopeLine = addLine(alice, imaging, """
-                {"typeId": %d, "quantity": 1, "start": "%s", "end": "%s", "namedResourceId": %d}"""
-                .formatted(microscope, at(d, 10), at(d, 12), microscope1));
-        long gpuLine = addLine(alice, imaging, """
-                {"typeId": %d, "quantity": 8, "start": "%s", "end": "%s"}""".formatted(gpu, at(d, 13), at(d, 17)));
         mvc.perform(post("/api/requests/{id}/submit", imaging).with(alice))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("PENDING"));
         detail(alice, imaging)
-                .andExpect(jsonPath("$.lines[0].line.state").value("AWAITING_APPROVAL"))
+                .andExpect(jsonPath("$.lines[0].line.state").value("HELD"))
                 .andExpect(jsonPath("$.lines[1].line.state").value("HELD"))
-                .andExpect(jsonPath("$.lines[2].line.state").value("HELD"));
+                .andExpect(jsonPath("$.lines[2].line.state").value("AWAITING_APPROVAL"));
         mvc.perform(get("/api/requests/{id}/lines/{line}/shortlist", imaging, personLine).with(alice))
                 .andExpect(jsonPath("$.candidates[*].name", contains("Rita Gomez")));
         mvc.perform(post("/api/requests/{id}/lines/{line}/candidates", imaging, personLine).with(alice)
@@ -156,9 +160,9 @@ class ShowcaseWorldTest {
                 .andExpect(jsonPath("$.state").value("APPROVED"));
         detail(alice, imaging)
                 .andExpect(jsonPath("$.request.state").value("ALLOCATED"))
-                .andExpect(jsonPath("$.lines[0].line.state").value("LOANED"))
+                .andExpect(jsonPath("$.lines[0].line.state").value("ALLOCATED"))
                 .andExpect(jsonPath("$.lines[1].line.state").value("ALLOCATED"))
-                .andExpect(jsonPath("$.lines[2].line.state").value("ALLOCATED"));
+                .andExpect(jsonPath("$.lines[2].line.state").value("LOANED"));
         // Microscope 1, 2 h x 40.00 x 1.5; 8 GPU units, 4 h x 5.00 x 1.5; one person-day at the Day Rate.
         assertThat(amount("CHARGE", platform, microscopeLine)).isEqualByComparingTo("120.00");
         assertThat(amount("CHARGE", platform, gpuLine)).isEqualByComparingTo("240.00");
@@ -175,10 +179,10 @@ class ShowcaseWorldTest {
                 .andExpect(jsonPath("$.lines[0].line.priority").value(false));
         BigDecimal liveCellCharge = amount("CHARGE", research, liveCellLine);
 
-        long priority = createDraft(alice);
-        long priorityLine = addLine(alice, priority, """
-                {"typeId": %d, "quantity": 1, "start": "%s", "end": "%s", "namedResourceId": %d}"""
-                .formatted(microscope, at(d.plusDays(7), 10), at(d.plusDays(7), 12), microscope1));
+        // Seeded as Alice's Draft "Urgent imaging", a standard line; she turns Priority on, which doubles its Quote.
+        long priority = draftWithLineAt(platform, microscope1, at(d.plusDays(7), 10));
+        long priorityLine = id("SELECT id FROM request_line WHERE request_id = " + priority);
+        detail(alice, priority).andExpect(jsonPath("$.lines[0].line.priority").value(false));
         mvc.perform(put("/api/requests/{id}/lines/{line}/priority", priority, priorityLine).with(alice)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"priority\": true}"))
                 .andExpect(status().isOk())
@@ -247,7 +251,7 @@ class ShowcaseWorldTest {
 
         assertThat(showcase.seed()).isFalse();
 
-        assertThat(id("SELECT count(*) FROM request")).isEqualTo(requests).isGreaterThanOrEqualTo(13);
+        assertThat(id("SELECT count(*) FROM request")).isEqualTo(requests).isGreaterThanOrEqualTo(15);
         assertThat(id("SELECT count(*) FROM transaction")).isEqualTo(transactions);
         assertThat(id("SELECT count(*) FROM notification")).isEqualTo(notifications);
     }
@@ -258,11 +262,12 @@ class ShowcaseWorldTest {
         return BrowserSession.signIn(mvc, username, "demo");
     }
 
-    private long createDraft(BrowserSession manager) throws Exception {
-        String body = mvc.perform(post("/api/requests").with(manager))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return ((Number) JsonPath.read(body, "$.id")).longValue();
+    /** The Team's seeded Draft with a line on the Resource starting at this instant. */
+    private long draftWithLineAt(long team, long resource, Instant start) {
+        return id("""
+                SELECT r.id FROM request r JOIN request_line l ON l.request_id = r.id
+                WHERE r.state = 'DRAFT' AND r.team_id = %d AND l.named_resource_id = %d AND l.starts_at = '%s'"""
+                .formatted(team, resource, start));
     }
 
     private long addLine(BrowserSession manager, long draft, String line) throws Exception {
