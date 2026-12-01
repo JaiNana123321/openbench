@@ -139,6 +139,7 @@ Settings come from `src/main/resources/application.yaml` and can be overridden w
 | `OPENBENCH_ZONE`                                                                        | The company time zone                                                                                                                                          | `America/New_York`  |
 | `SERVER_SERVLET_SESSION_COOKIE_SECURE`                                                  | Mark the session cookie `Secure`; set it to `true` behind HTTPS                                                                                            | `false`             |
 | `OPENBENCH_JOBS_ENABLED`                                                                  | Run the scheduled jobs (every minute, lapsed Objection Windows and then waitlist expiry; daily, the Period rollover) and the rollover catch-up at start-up     | `true`                |
+| `OPENBENCH_TRUSTED_PROXIES` | Under `proxy`, a Java regular expression matching only the reverse proxy IP addresses; see below | required under `proxy` |
 
 ### HTTPS with the `prod` profile
 
@@ -167,6 +168,16 @@ mvn spring-boot:run -Dspring-boot.run.profiles=prod,demo
 ```
 
 The application is at <https://localhost:8443>. Plain HTTP is not served. These passwords are the local ones from `compose.yaml` and `docker/postgres-init`. In production, take every value from a secret store.
+
+### HTTPS through nginx with `prod,proxy`
+
+When nginx terminates TLS, activate `prod,proxy` in that order (`SPRING_PROFILES_ACTIVE=prod,proxy`, or `-Dspring-boot.run.profiles=prod,proxy`). The `proxy` profile serves plain HTTP on port 8080, keeps the session cookie `Secure`, and uses Tomcat's native forwarded-header handling. The database and Flyway variables are the same as for `prod` above; the application role is still `openbench_app`. No `OPENBENCH_TLS_KEYSTORE` or `OPENBENCH_TLS_KEYSTORE_PASSWORD` is needed: nginx holds the certificate and key.
+
+Set `OPENBENCH_TRUSTED_PROXIES` to a **Java regular expression matching the proxy's source IP address as seen by Tomcat**. For example, `OPENBENCH_TRUSTED_PROXIES='172\.30\.0\.4'` trusts that one nginx container; `OPENBENCH_TRUSTED_PROXIES='172\.30\.0\.4|172\.30\.0\.5'` trusts two proxies. This is Tomcat's regex format, not CIDR notation or a comma-separated list. Use stable proxy addresses and escape the dots in IPv4 addresses. An unset, blank, or malformed value stops start-up with a message naming the variable. There is no default trusted private range; do not use a whole private subnet or `.*`.
+
+Mount [`docker/nginx/openbench.conf`](docker/nginx/openbench.conf) as nginx's `/etc/nginx/conf.d/default.conf`, replace `openbench.example.com` with the installation's host name, and mount its PEM certificate chain and private key at `/etc/nginx/tls/fullchain.pem` and `/etc/nginx/tls/privkey.pem`. Put nginx and the application on a private network where `openbench` resolves to the application. Expose nginx's ports 80 and 443; keep the application's port 8080 accessible only to the proxy. The example redirects HTTP to HTTPS with 301 and proxies to `http://openbench:8080`, setting `Host`, `X-Forwarded-For`, and `X-Forwarded-Proto`.
+
+Forwarded headers from other source addresses are ignored. From the trusted proxy, the forwarded client address feeds the sign-in limit and sign-in log, and `X-Forwarded-Proto: https` makes Spring Security send HSTS and the XSRF cookie use `Secure`. Tomcat processes the forwarded-address chain from the proxy end, so a client-supplied prefix cannot replace the client address nginx appends. See [Tomcat's Remote IP Valve](https://tomcat.apache.org/tomcat-10.1-doc/config/valve.html#Remote_IP_Valve). For a local demo behind nginx, use `prod,demo,proxy` and a certificate the browser trusts.
 
 ## Web client
 
