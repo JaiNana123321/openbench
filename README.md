@@ -88,11 +88,11 @@ curl -s -c jar -b jar http://localhost:8080/api/me                       # 200, 
 scripts/demo-reset.sh --showcase            # add --docker to run it in a container
 ```
 
-The profile `showcase`, only together with `demo` (`-Dspring-boot.run.profiles=demo,showcase`, or `OPENBENCH_PROFILES=demo,showcase` for Compose), is the final demo's world. On a fresh database, a start-up step signs in as the demo Members and creates, through the application services, 13 Requests across the three Teams (three of them start within the next two hours), two Loans with their Earnings, a Release with its Refund, a Waiting and a Pending Request, and three Suggestions, so every panel of the dashboard has data. With any Request in the database it skips. The script lists the Requests it made. Reset on the evening before the demo, so the first windows are past and utilization to date shows them. The storyline needs no preparation:
+The profile `showcase`, only together with `demo` (`-Dspring-boot.run.profiles=demo,showcase`, or `OPENBENCH_PROFILES=demo,showcase` for Compose), is the final demo's world. On a fresh database, a start-up step signs in as the demo Members and creates, through the application services, 13 Requests across the three Teams (three of them start within the next two hours), two Loans with their Earnings, a Release with its Refund, a Waiting and a Pending Request, and three Suggestions, so every panel of the dashboard has data. Last come two of alice's Drafts for the live steps, #14 and #15, so that no window is typed on stage. With any Request in the database it skips. The script lists the Requests it made. Reset on the evening before the demo, so the first windows are past and utilization to date shows them. The storyline needs no preparation:
 
-1. alice submits "Imaging study": Microscopy ×1 (Rita is the only Candidate) on D, Microscope 1 D 10:00–12:00, 8 GPU units D 13:00–17:00. It is Pending, and she selects Rita.
+1. alice opens her Draft "Imaging study" (#14), which holds Microscope 1 D 10:00–12:00 and 8 GPU units D 13:00–17:00. She adds a Person line, Microscopy ×1 on D (Rita is the only Candidate), and submits. It is Pending, and she selects Rita.
 2. bob approves Rita: Allocated, the Charges post, the Loan forms, Research earns.
-3. Research's standard "Live-cell imaging" holds Microscope 1 on D+7 10:00–12:00. alice's Priority line for it Bumps it: a full Refund, the head of the waitlist, and bob is notified.
+3. Research's standard "Live-cell imaging" (#9) holds Microscope 1 on D+7 10:00–12:00. alice opens her Draft "Urgent imaging" (#15), a standard line for that window, turns Priority on (its Quote doubles), and submits. It Bumps "Live-cell imaging": a full Refund, the head of the waitlist, and bob is notified.
 4. erin opens the dashboard and Platform's Statement; dave opens Microscope 1's timeline.
 
 ### Demo logins
