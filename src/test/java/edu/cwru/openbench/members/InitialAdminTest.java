@@ -22,8 +22,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.Driver;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -189,6 +189,25 @@ class InitialAdminTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM admin_change", Integer.class)).isZero();
         }
         assertIgnoredWarning(output);
+    }
+
+    @Test
+    void failureWhileGrantingTheRoleRollsBackEveryWrite() throws Exception {
+        String url = emptyDatabase();
+        try (var ignored = start(url, Map.of())) {
+            JdbcTemplate jdbc = owner(url);
+            jdbc.execute("""
+                    CREATE FUNCTION refuse_initial_role() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN RAISE EXCEPTION 'Role grant refused for transaction test'; END $$
+                    """);
+            jdbc.execute("""
+                    CREATE TRIGGER refuse_initial_role BEFORE INSERT ON member_role
+                    FOR EACH ROW EXECUTE FUNCTION refuse_initial_role()
+                    """);
+        }
+        assertThatThrownBy(() -> start(url, credentials()))
+                .hasStackTraceContaining("Role grant refused for transaction test");
+        assertEmpty(url);
     }
 
     private static List<String> refusedPasswords() {

@@ -1,6 +1,8 @@
 package edu.cwru.openbench.members;
 
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -54,9 +56,11 @@ class InitialAdminRunner implements ApplicationRunner {
 
     private <T> void validate(Class<T> type, String field, String value, String variable) {
         // Never include rejected values or constraint exceptions: either can expose credentials.
-        if (!validator.validateValue(type, field, value).isEmpty()) {
-            throw new IllegalStateException("OPENBENCH_INITIAL_ADMIN_" + variable + " is invalid; "
-                    + "it must satisfy the " + type.getSimpleName() + " " + field + " rules.");
+        var violations = validator.validateValue(type, field, value);
+        if (!violations.isEmpty()) {
+            String rules = violations.stream().map(ConstraintViolation::getMessage).sorted()
+                    .collect(Collectors.joining("; "));
+            throw new IllegalStateException("OPENBENCH_INITIAL_ADMIN_" + variable + " " + rules + ".");
         }
     }
 }
