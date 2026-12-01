@@ -1,0 +1,15 @@
+# Profile `prod,proxy`: nginx terminates TLS; only explicitly named proxies may supply client headers.
+server:
+  port: 8080
+  ssl:
+    enabled: false
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # A Java regular expression matching proxy IP addresses, not CIDRs or a comma-separated list.
+      # ProxyProfileCheck rejects an unset or blank value; never use Tomcat's private-range default.
+      internal-proxies: ${OPENBENCH_TRUSTED_PROXIES:}
+  servlet:
+    session:
+      cookie:
+        secure: true
