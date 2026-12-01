@@ -139,6 +139,10 @@ Settings come from `src/main/resources/application.yaml` and can be overridden w
 | `OPENBENCH_ZONE`                                                                        | The company time zone                                                                                                                                          | `America/New_York`  |
 | `SERVER_SERVLET_SESSION_COOKIE_SECURE`                                                  | Mark the session cookie `Secure`; set it to `true` behind HTTPS                                                                                            | `false`             |
 | `OPENBENCH_JOBS_ENABLED`                                                                  | Run the scheduled jobs (every minute, lapsed Objection Windows and then waitlist expiry; daily, the Period rollover) and the rollover catch-up at start-up     | `true`                |
+| `OPENBENCH_INITIAL_ADMIN_USERNAME`, `OPENBENCH_INITIAL_ADMIN_PASSWORD` | Create the first Administrator only while no Member exists; set both or neither. Passwords follow the new-Member rules (8–72 UTF-8 bytes). | unset |
+| `OPENBENCH_INITIAL_ADMIN_TEAM` | Team created for the first Administrator | `Administration` |
+| `OPENBENCH_INITIAL_ADMIN_NAME` | First Administrator's display name | `Administrator` |
+| `OPENBENCH_INITIAL_ADMIN_EMAIL` | First Administrator's email address | `<username>@localhost` |
 
 ### HTTPS with the `prod` profile
 
@@ -167,6 +171,29 @@ mvn spring-boot:run -Dspring-boot.run.profiles=prod,demo
 ```
 
 The application is at <https://localhost:8443>. Plain HTTP is not served. These passwords are the local ones from `compose.yaml` and `docker/postgres-init`. In production, take every value from a secret store.
+
+### First Administrator on an empty database
+
+For a new installation, use `prod` alone, without `demo`, against an empty database. Set up TLS and the database connection as above, then supply the first Administrator's credentials (Bash):
+
+```bash
+export OPENBENCH_INITIAL_ADMIN_USERNAME=administrator
+read -r -s -p 'Initial Administrator password: ' OPENBENCH_INITIAL_ADMIN_PASSWORD
+printf '\n'
+export OPENBENCH_INITIAL_ADMIN_PASSWORD
+mvn spring-boot:run -Dspring-boot.run.profiles=prod
+```
+
+Sign in at <https://localhost:8443> with those credentials. The Administrator can open the administration screens and add Teams and Members. The first start creates the `Administration` Team, a Member named `Administrator` with email `administrator@localhost`, and the `ADMIN` role, together in one transaction with system-actor change records. Override the optional variables in the table before starting to choose another Team, display name, or valid email.
+
+After the first successful start, remove the initial-Administrator variables from the deployment's environment or secret configuration. For this shell, after stopping the Maven process:
+
+```sh
+unset OPENBENCH_INITIAL_ADMIN_USERNAME OPENBENCH_INITIAL_ADMIN_PASSWORD
+unset OPENBENCH_INITIAL_ADMIN_TEAM OPENBENCH_INITIAL_ADMIN_NAME OPENBENCH_INITIAL_ADMIN_EMAIL
+```
+
+The Administrator keeps that password: there is no password-change screen. Later starts never reset it. With Members already present, the credentials are ignored with a warning to unset the variables. A half-set username/password pair stops startup; on an empty database, an invalid username, email, name, Team name, or refused password also stops startup with the variable named in the error.
 
 ## Web client
 

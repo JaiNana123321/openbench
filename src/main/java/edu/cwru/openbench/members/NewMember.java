@@ -15,7 +15,7 @@ public record NewMember(
         @NotBlank @Size(max = 200) String name,
         @NotBlank @Email @Size(max = 200) String email,
         @NotBlank @Size(max = 64) String username,
-        @NotBlank @Size(min = 8, max = 72) String password,
+        @NotBlank @PasswordLength String password,
         @NotNull TeamId teamId) {
 
     /** Leaves the password out, so the record can never write it into a log. */

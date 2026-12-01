@@ -251,6 +251,10 @@ public class MemberService {
     @PreAuthorize("hasAuthority('ADMIN')")
     @Transactional
     public MemberSummary createMember(Actor actor, NewMember cmd) {
+        return createMemberAs(actor.memberId().value(), cmd);
+    }
+
+    private MemberSummary createMemberAs(Long actorId, NewMember cmd) {
         Team team = team(cmd.teamId().value());
         if (team.retired()) {
             throw teamRetired();
@@ -264,8 +268,8 @@ public class MemberService {
             throw new RuleViolation("EMAIL_TAKEN", "The email " + email + " already belongs to a Member.");
         }
         Member member = members.save(new Member(team.id(), cmd.name().trim(), email, username,
-                passwords.encode(cmd.password()), actor.memberId().value()));
-        record(actor, AdminChangeKind.MEMBER_CREATED, member.id(), team.id(), null, team.name());
+                passwords.encode(cmd.password()), actorId));
+        recordAs(actorId, AdminChangeKind.MEMBER_CREATED, member.id(), team.id(), null, team.name());
         return summaryOf(member, team);
     }
 
@@ -292,7 +296,7 @@ public class MemberService {
             throw lastAdministrator();
         }
         if (manager) {
-            leaveManagerRole(actor, member, team);
+            leaveManagerRole(actor.memberId().value(), member, team);
         }
         member.deactivate();
         record(actor, AdminChangeKind.MEMBER_DEACTIVATED, member.id(), team.id(), "active", "inactive");
@@ -323,7 +327,7 @@ public class MemberService {
                 throw new RuleViolation("TEAM_NEEDS_MANAGER",
                         "The Team's Manager can leave only as its last Member; grant the role to a successor first.");
             }
-            leaveManagerRole(actor, member, current);
+            leaveManagerRole(actor.memberId().value(), member, current);
         }
         member.moveTo(target.id());
         record(actor, AdminChangeKind.MEMBER_MOVED, member.id(), target.id(), current.name(), target.name());
@@ -339,6 +343,10 @@ public class MemberService {
     @PreAuthorize("hasAuthority('ADMIN')")
     @Transactional
     public MemberSummary grantRole(Actor actor, RoleGrant grant) {
+        return grantRoleAs(actor.memberId().value(), grant);
+    }
+
+    private MemberSummary grantRoleAs(Long actorId, RoleGrant grant) {
         Role role = storedRole(grant.role());
         Member member = member(grant.memberId());
         if (!member.active()) {
@@ -351,14 +359,14 @@ public class MemberService {
         }
         if (role == Role.MANAGER && team.managerMemberId() != null) {
             Member previous = members.findById(team.managerMemberId()).orElseThrow();
-            leaveManagerRole(actor, previous, team);
+            leaveManagerRole(actorId, previous, team);
             events.publishEvent(new MemberAccessChanged(new MemberId(previous.id())));
         }
-        roles.saveAndFlush(new MemberRole(member.id(), role, team.id(), actor.memberId().value()));
+        roles.saveAndFlush(new MemberRole(member.id(), role, team.id(), actorId));
         if (role == Role.MANAGER) {
             team.appointManager(member.id());
         }
-        record(actor, AdminChangeKind.ROLE_GRANTED, member.id(), team.id(), rolesText(before),
+        recordAs(actorId, AdminChangeKind.ROLE_GRANTED, member.id(), team.id(), rolesText(before),
                 rolesText(roles.rolesOf(member.id())));
         events.publishEvent(new MemberAccessChanged(grant.memberId()));
         return summaryOf(member, team);
@@ -404,9 +412,13 @@ public class MemberService {
     @PreAuthorize("hasAuthority('ADMIN')")
     @Transactional
     public TeamOverview createTeam(Actor actor, TeamName cmd) {
+        return createTeamAs(actor.memberId().value(), cmd);
+    }
+
+    private TeamOverview createTeamAs(Long actorId, TeamName cmd) {
         String name = unusedTeamName(cmd.name(), -1L);
-        Team team = teams.save(new Team(name, actor.memberId().value()));
-        record(actor, AdminChangeKind.TEAM_CREATED, null, team.id(), null, name);
+        Team team = teams.save(new Team(name, actorId));
+        recordAs(actorId, AdminChangeKind.TEAM_CREATED, null, team.id(), null, name);
         return overviewOf(team);
     }
 
@@ -476,14 +488,23 @@ public class MemberService {
                 row.at()));
     }
 
+    /** System-only path, called by the runner in its first-start transaction after validation. */
+    @Transactional
+    void createInitialAdministrator(InitialAdminProperties initial) {
+        TeamOverview team = createTeamAs(null, new TeamName(initial.team()));
+        MemberSummary member = createMemberAs(null, new NewMember(initial.name(), initial.memberEmail(),
+                initial.username(), initial.password(), team.id()));
+        grantRoleAs(null, new RoleGrant(member.id(), Role.ADMIN));
+    }
+
     /** The Manager leaves the role behind: the Team has none until it is granted again. Recorded. */
-    private void leaveManagerRole(Actor actor, Member manager, Team team) {
+    private void leaveManagerRole(Long actorId, Member manager, Team team) {
         Set<Role> before = roles.rolesOf(manager.id());
         team.clearManager();
         roles.deleteById(new MemberRole.Key(manager.id(), Role.MANAGER));
         // Delete before any insert: Hibernate flushes inserts first, and one MANAGER row per Team is unique.
         roles.flush();
-        record(actor, AdminChangeKind.ROLE_REVOKED, manager.id(), team.id(), rolesText(before),
+        recordAs(actorId, AdminChangeKind.ROLE_REVOKED, manager.id(), team.id(), rolesText(before),
                 rolesText(roles.rolesOf(manager.id())));
     }
 
@@ -510,8 +531,12 @@ public class MemberService {
 
     private void record(Actor actor, AdminChangeKind kind, Long memberId, Long teamId, String oldValue,
             String newValue) {
-        changes.save(new AdminChangeRow(kind, memberId, teamId, oldValue, newValue, actor.memberId().value(),
-                Instant.now(clock)));
+        recordAs(actor.memberId().value(), kind, memberId, teamId, oldValue, newValue);
+    }
+
+    private void recordAs(Long actorId, AdminChangeKind kind, Long memberId, Long teamId, String oldValue,
+            String newValue) {
+        changes.save(new AdminChangeRow(kind, memberId, teamId, oldValue, newValue, actorId, Instant.now(clock)));
     }
 
     /** The roles a Member holds when signed in, in the order of {@link Role}: "MEMBER, MANAGER". */
