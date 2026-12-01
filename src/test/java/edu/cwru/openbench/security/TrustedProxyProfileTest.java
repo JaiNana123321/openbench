@@ -9,7 +9,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.TestPropertySource;
 
-@TestPropertySource(properties = "OPENBENCH_TRUSTED_PROXIES=127\\.0\\.0\\.1")
+@TestPropertySource(properties = "OPENBENCH_TRUSTED_PROXIES=127[.]0[.]0[.]1")
 @ExtendWith(OutputCaptureExtension.class)
 class TrustedProxyProfileTest extends ProxyProfileTest {
 

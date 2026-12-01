@@ -1,8 +1,12 @@
 package edu.cwru.openbench.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import edu.cwru.openbench.OpenBenchApplication;
+import edu.cwru.openbench.PostgresTest;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.StandardEnvironment;
@@ -19,6 +23,22 @@ class ProxyProfileCheckTest {
             })
             .withInitializer(new ConfigDataApplicationContextInitializer())
             .withUserConfiguration(ProxyProfileCheck.class);
+
+    @Test
+    void missingTrustedProxiesStopsTheFullApplication() {
+        var environment = new StandardEnvironment();
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        assertThatThrownBy(() -> new SpringApplicationBuilder(OpenBenchApplication.class)
+                .environment(environment).profiles("prod", "proxy")
+                .properties("server.port=0", "openbench.jobs.enabled=false",
+                        "spring.datasource.url=" + PostgresTest.POSTGRES.getJdbcUrl(),
+                        "spring.datasource.password=openbench_app",
+                        "spring.flyway.user=" + PostgresTest.POSTGRES.getUsername(),
+                        "spring.flyway.password=" + PostgresTest.POSTGRES.getPassword())
+                .run()).rootCause().isInstanceOf(IllegalStateException.class)
+                .hasMessage(ProxyProfileCheck.MESSAGE);
+    }
 
     @Test
     void missingTrustedProxiesFailsTheStartUp() {
